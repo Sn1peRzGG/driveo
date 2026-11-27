@@ -9,7 +9,7 @@ import {
 import { Folder, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FormBirthDatePicker, FormFileField, FormInput } from '../FormFields'
+import { FormBirthDatePicker, FormFileField, FormInput } from '../formFields'
 
 interface UpdateModalProps {
 	isOpen: boolean

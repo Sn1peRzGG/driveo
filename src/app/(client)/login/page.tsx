@@ -1,6 +1,6 @@
 'use client'
 
-import { FormInput } from '@/src/components/ui/FormFields'
+import { FormInput } from '@/src/components/ui/formFields'
 import api from '@/src/lib/api'
 import { getApiError } from '@/src/lib/errorHandler'
 import { getFieldErrors } from '@/src/utils/getFieldErrors'
@@ -172,6 +172,24 @@ export default function LoginPage() {
 							</>
 						)}
 					</button>
+
+					<p className='text-center text-xs text-text-muted mt-3'>
+						By signing in, you agree to Driveo&apos;s{' '}
+						<Link
+							href='/terms'
+							className='text-primary hover:underline font-semibold'
+						>
+							Terms of Service
+						</Link>{' '}
+						and{' '}
+						<Link
+							href='/privacy'
+							className='text-primary hover:underline font-semibold'
+						>
+							Privacy Policy
+						</Link>
+						.
+					</p>
 				</form>
 
 				<div className='mt-8 text-center'>

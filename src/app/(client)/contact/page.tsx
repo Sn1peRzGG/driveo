@@ -6,7 +6,7 @@ import {
 	FormInput,
 	FormSelect,
 	FormTextarea,
-} from '@/src/components/ui/FormFields'
+} from '@/src/components/ui/formFields'
 import { useCreateContact } from '@/src/hooks/useCreateContacts'
 import { useUser } from '@/src/hooks/useUser'
 import { CheckCircle2, Mail as MailIcon, Send, User } from 'lucide-react'

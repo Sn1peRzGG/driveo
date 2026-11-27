@@ -1,6 +1,10 @@
 'use client'
 
-import { FormBirthDatePicker, FormInput } from '@/src/components/ui/FormFields'
+import {
+	FormBirthDatePicker,
+	FormCheckbox,
+	FormInput,
+} from '@/src/components/ui/formFields'
 import api from '@/src/lib/api'
 import { getApiError } from '@/src/lib/errorHandler'
 import { getFieldErrors } from '@/src/utils/getFieldErrors'
@@ -14,13 +18,29 @@ import {
 	User,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/
 const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/
+
+function parseBirthDate(value: string): Date | null {
+	const parts = value.split('.')
+	if (parts.length !== 3) return null
+	const [dd, mm, yyyy] = parts.map(Number)
+	if (!dd || !mm || !yyyy || String(yyyy).length !== 4) return null
+
+	const date = new Date(Date.UTC(yyyy, mm - 1, dd))
+	if (
+		date.getUTCFullYear() !== yyyy ||
+		date.getUTCMonth() !== mm - 1 ||
+		date.getUTCDate() !== dd
+	) {
+		return null
+	}
+	return date
+}
 
 export default function SignupPage() {
 	const [formData, setFormData] = useState({
@@ -33,6 +53,8 @@ export default function SignupPage() {
 		phoneNumber: '',
 	})
 
+	const [agreed, setAgreed] = useState(false)
+
 	const [errors, setErrors] = useState({
 		email: '',
 		password: '',
@@ -41,11 +63,10 @@ export default function SignupPage() {
 		lastName: '',
 		birthDate: '',
 		phoneNumber: '',
+		agreed: '',
 	})
 
 	const [loading, setLoading] = useState(false)
-
-	const router = useRouter()
 
 	const validate = () => {
 		const newErrors = {
@@ -56,6 +77,7 @@ export default function SignupPage() {
 			lastName: '',
 			birthDate: '',
 			phoneNumber: '',
+			agreed: '',
 		}
 		let isValid = true
 
@@ -99,21 +121,26 @@ export default function SignupPage() {
 			newErrors.birthDate = 'Birth date is required'
 			isValid = false
 		} else {
-			const birthDate = new Date(formData.birthDate)
-			const today = new Date()
-			let age = today.getFullYear() - birthDate.getFullYear()
-			const monthDiff = today.getMonth() - birthDate.getMonth()
-
-			if (
-				monthDiff < 0 ||
-				(monthDiff === 0 && today.getDate() < birthDate.getDate())
-			) {
-				age--
-			}
-
-			if (age < 18) {
-				newErrors.birthDate = 'You must be at least 18 years old'
+			const birthDate = parseBirthDate(formData.birthDate)
+			if (!birthDate) {
+				newErrors.birthDate = 'Enter a valid date (DD.MM.YYYY)'
 				isValid = false
+			} else {
+				const today = new Date()
+				let age = today.getFullYear() - birthDate.getUTCFullYear()
+				const monthDiff = today.getMonth() - birthDate.getUTCMonth()
+
+				if (
+					monthDiff < 0 ||
+					(monthDiff === 0 && today.getDate() < birthDate.getUTCDate())
+				) {
+					age--
+				}
+
+				if (age < 18) {
+					newErrors.birthDate = 'You must be at least 18 years old'
+					isValid = false
+				}
 			}
 		}
 
@@ -122,10 +149,16 @@ export default function SignupPage() {
 			isValid = false
 		}
 
+		if (!agreed) {
+			newErrors.agreed =
+				'You must agree to the Terms & Conditions and Privacy Policy'
+			isValid = false
+		}
+
 		return { isValid, newErrors }
 	}
 
-	const handleSubmit = async (e: React.SubmitEvent) => {
+	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
 
 		const { isValid, newErrors } = validate()
@@ -143,18 +176,21 @@ export default function SignupPage() {
 			lastName: '',
 			birthDate: '',
 			phoneNumber: '',
+			agreed: '',
 		})
 
 		setLoading(true)
 		const loadingToast = toast.loading('Creating account...')
 
+		const parsedBirthDate = parseBirthDate(formData.birthDate)
+
 		const payload = {
-			email: formData.email,
+			email: formData.email.trim(),
 			password: formData.password,
-			firstName: formData.firstName,
-			lastName: formData.lastName,
-			birthDate: new Date(formData.birthDate).toISOString(),
-			phoneNumber: formData.phoneNumber,
+			firstName: formData.firstName.trim(),
+			lastName: formData.lastName.trim(),
+			birthDate: parsedBirthDate ? parsedBirthDate.toISOString() : '',
+			phoneNumber: formData.phoneNumber.trim(),
 		}
 
 		try {
@@ -200,6 +236,7 @@ export default function SignupPage() {
 
 				<form
 					onSubmit={handleSubmit}
+					noValidate
 					className='space-y-6 rounded-2xl border border-border-main bg-card-bg backdrop-blur-xl p-8 shadow-xl hover:border-primary/35 transition-all duration-300'
 				>
 					<FormInput
@@ -313,14 +350,34 @@ export default function SignupPage() {
 						required
 					/>
 
-					<div className='text-right text-sm'>
+					<FormCheckbox
+						checked={agreed}
+						error={errors.agreed}
+						onChange={val => {
+							setAgreed(val)
+							if (errors.agreed) setErrors(prev => ({ ...prev, agreed: '' }))
+						}}
+					>
+						I agree to the{' '}
 						<Link
-							href='/forgot'
-							className='group relative inline-block font-semibold text-primary hover:underline'
+							href='/terms'
+							target='_blank'
+							onClick={e => e.stopPropagation()}
+							className='text-primary hover:underline font-semibold'
 						>
-							Forgot password?
+							Terms &amp; Conditions
+						</Link>{' '}
+						and{' '}
+						<Link
+							href='/privacy'
+							target='_blank'
+							onClick={e => e.stopPropagation()}
+							className='text-primary hover:underline font-semibold'
+						>
+							Privacy Policy
 						</Link>
-					</div>
+						, including the processing of my personal data for vehicle rentals.
+					</FormCheckbox>
 
 					<button
 						type='submit'

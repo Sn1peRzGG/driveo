@@ -109,22 +109,6 @@ export default function Footer() {
 						<ul className='flex flex-col gap-2.5 font-normal text-[15px] md:text-[16px] text-text-muted'>
 							<li>
 								<Link
-									href='/'
-									className='hover:text-primary transition-colors duration-200'
-								>
-									Home
-								</Link>
-							</li>
-							<li>
-								<Link
-									href='/vehicles'
-									className='hover:text-primary transition-colors duration-200'
-								>
-									Vehicles
-								</Link>
-							</li>
-							<li>
-								<Link
 									href='/about'
 									className='hover:text-primary transition-colors duration-200'
 								>
@@ -145,6 +129,22 @@ export default function Footer() {
 									className='hover:text-primary transition-colors duration-200'
 								>
 									F.A.Q
+								</Link>
+							</li>
+							<li>
+								<Link
+									href='/terms'
+									className='hover:text-primary transition-colors duration-200'
+								>
+									Terms & Conditions
+								</Link>
+							</li>
+							<li>
+								<Link
+									href='/privacy'
+									className='hover:text-primary transition-colors duration-200'
+								>
+									Privacy Policy
 								</Link>
 							</li>
 						</ul>
