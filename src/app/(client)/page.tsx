@@ -10,7 +10,7 @@ export default function Home() {
 		<>
 			<div className='w-full flex flex-col items-center px-4'>
 				<div className='container-responsive'>
-					<HeroSection />
+					<HeroSection title='Experience the road like never before' />
 					<InfoSection />
 					<FeaturesSection />
 					<FactsSection />

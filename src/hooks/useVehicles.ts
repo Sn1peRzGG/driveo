@@ -1,11 +1,14 @@
 'use client'
 
 import api from '@/src/lib/api'
+import { getApiError } from '@/src/lib/errorHandler'
 import type { Category } from '@/src/types/category'
 import type { City } from '@/src/types/city'
 import type { Vehicle, VehicleMetaOptions } from '@/src/types/vehicle'
 import { useQuery } from '@tanstack/react-query'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useEffect } from 'react'
+import toast from 'react-hot-toast'
 
 export type SortOption =
 	'default' | 'price-asc' | 'price-desc' | 'year-asc' | 'year-desc'
@@ -172,6 +175,12 @@ export function useVehicles() {
 		},
 		placeholderData: previousData => previousData,
 	})
+
+	useEffect(() => {
+		if (error) {
+			toast.error(getApiError(error))
+		}
+	}, [error])
 
 	const vehicles = Array.isArray(data?.data) ? data.data : []
 

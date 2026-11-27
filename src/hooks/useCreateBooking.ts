@@ -1,6 +1,7 @@
 'use client'
 
 import api from '@/src/lib/api'
+import { getApiError } from '@/src/lib/errorHandler'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import toast from 'react-hot-toast'
@@ -93,10 +94,7 @@ export function useCreateBooking() {
 			])
 		},
 		onError: error => {
-			const message =
-				error.response?.data?.message ||
-				'Failed to create booking. Please try again.'
-			toast.error(Array.isArray(message) ? message.join(', ') : message)
+			toast.error(getApiError(error))
 		},
 	})
 

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../lib/api'
 import toast from 'react-hot-toast'
+import { getApiError } from '../lib/errorHandler'
 
 export function useDeleteAccount() {
 	const queryClient = useQueryClient()
@@ -19,12 +20,8 @@ export function useDeleteAccount() {
 
 			queryClient.setQueryData(['user-me'], null)
 		},
-		onError: (error: any) => {
-			const errorMessage =
-				error?.response?.data?.message ||
-				'Failed to delete account. Please try again.'
-
-			toast.error(errorMessage)
+		onError: (error: unknown) => {
+			toast.error(getApiError(error))
 		},
 	})
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import api from '@/src/lib/api'
+import { getApiError } from '@/src/lib/errorHandler'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
@@ -20,13 +21,11 @@ export function useLogout() {
 
 			router.push('/login')
 			router.refresh()
-		} catch (error: any) {
+		} catch (error: unknown) {
 			localStorage.removeItem('isLoggedIn')
 			queryClient.clear()
 
-			const message =
-				error.response?.data?.message || error.message || 'Failed to logout'
-			toast.error(message)
+			toast.error(getApiError(error))
 
 			router.push('/login')
 		}

@@ -1,6 +1,11 @@
 'use client'
 
 import { BASE_URL } from '@/src/lib/api'
+import {
+	formatDateToEuropean,
+	parseEuropeanToISO,
+	validateBirthDate,
+} from '@/src/utils/dateFormat'
 import { Folder, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -60,7 +65,9 @@ export default function UpdateModal({
 			setLastName(initialData.lastName)
 			setEmail(initialData.email)
 			setBirthDate(
-				initialData.birthDate ? initialData.birthDate.split('T')[0] : '',
+				initialData.birthDate
+					? formatDateToEuropean(initialData.birthDate)
+					: '',
 			)
 			setBirthDateError('')
 			setPhoneNumber(initialData.phoneNumber)
@@ -86,29 +93,6 @@ export default function UpdateModal({
 		}
 	}, [isOpen, isLoading, onClose])
 
-	const validateBirthDate = (dateStr: string): string => {
-		if (!dateStr) return 'Birth date is required'
-
-		const parsed = new Date(dateStr)
-		if (Number.isNaN(parsed.getTime()) || dateStr.length < 10) {
-			return 'Invalid date format (MM/DD/YYYY)'
-		}
-
-		const today = new Date()
-		let age = today.getFullYear() - parsed.getFullYear()
-		const monthDiff = today.getMonth() - parsed.getMonth()
-
-		if (
-			monthDiff < 0 ||
-			(monthDiff === 0 && today.getDate() < parsed.getDate())
-		) {
-			age--
-		}
-
-		if (age < 18) return 'You must be at least 18 years old'
-		return ''
-	}
-
 	const handleImageChange = (file: File) => {
 		setImageFile(file)
 
@@ -119,10 +103,10 @@ export default function UpdateModal({
 		reader.readAsDataURL(file)
 	}
 
-	const handleSubmit = (e: React.SubmitEvent) => {
+	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault()
 
-		const dateErr = validateBirthDate(birthDate)
+		const dateErr = validateBirthDate(birthDate, 18)
 		if (dateErr) {
 			setBirthDateError(dateErr)
 			return
@@ -141,7 +125,7 @@ export default function UpdateModal({
 			firstName,
 			lastName,
 			email,
-			birthDate: new Date(birthDate).toISOString(),
+			birthDate: parseEuropeanToISO(birthDate),
 			phoneNumber,
 			city,
 			imageFile,
@@ -213,7 +197,7 @@ export default function UpdateModal({
 					/>
 
 					<FormBirthDatePicker
-						label='Birth Date'
+						label='Birth Date (DD.MM.YYYY)'
 						required
 						disabled={isLoading}
 						value={birthDate}
@@ -222,7 +206,6 @@ export default function UpdateModal({
 							setBirthDate(dateString)
 							if (birthDateError) setBirthDateError('')
 						}}
-						tooltipText='You must be at least 18 years old.'
 					/>
 
 					<FormInput

@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../lib/api'
+import { getApiError } from '../lib/errorHandler'
 
 type LoadingState = Record<string, 'saved' | 'booking' | 'cancel' | 'checkout'>
 
@@ -99,10 +100,8 @@ export function useUserActions() {
 							? 'Removed from saved vehicles'
 							: 'Added to saved vehicles',
 					),
-				onError: (error: any) => {
-					const errorMsg =
-						error?.response?.data?.message || 'Failed to update saved vehicles'
-					toast.error(errorMsg)
+				onError: (error: unknown) => {
+					toast.error(getApiError(error))
 				},
 			})
 		},
@@ -123,10 +122,8 @@ export function useUserActions() {
 						toast.success('Booking placed successfully!')
 						resolve(data)
 					},
-					onError: (error: any) => {
-						const errorMsg =
-							error?.response?.data?.message || 'Failed to place booking'
-						toast.error(errorMsg)
+					onError: (error: unknown) => {
+						toast.error(getApiError(error))
 						reject(error)
 					},
 				})
@@ -148,10 +145,8 @@ export function useUserActions() {
 						toast.success('Booking cancelled successfully')
 						resolve(data)
 					},
-					onError: (error: any) => {
-						const errorMsg =
-							error?.response?.data?.message || 'Failed to cancel booking'
-						toast.error(errorMsg)
+					onError: (error: unknown) => {
+						toast.error(getApiError(error))
 						reject(error)
 					},
 				})

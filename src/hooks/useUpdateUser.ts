@@ -1,6 +1,7 @@
 'use client'
 
 import api from '@/src/lib/api'
+import { getApiError } from '@/src/lib/errorHandler'
 import { User } from '@/src/types/user'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
@@ -33,9 +34,7 @@ export function useUpdateUser() {
 			queryClient.invalidateQueries({ queryKey: ['user-me'] })
 		},
 		onError: error => {
-			const errorMsg =
-				error.response?.data?.message || 'Failed to update profile'
-			toast.error(errorMsg)
+			toast.error(getApiError(error))
 		},
 	})
 

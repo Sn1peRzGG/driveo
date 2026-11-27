@@ -3,8 +3,8 @@ import { Category } from './category'
 import { City } from './city'
 import { Model } from './model'
 
-export type VehicleTransmission = 'AUTOMATIC' | 'MANUAL'
-export type VehicleFuelType = 'PETROL' | 'DIESEL' | 'HYBRID' | 'ELECTRIC'
+type VehicleTransmission = 'AUTOMATIC' | 'MANUAL'
+type VehicleFuelType = 'PETROL' | 'DIESEL' | 'HYBRID' | 'ELECTRIC'
 
 export interface Vehicle {
 	_id: string
@@ -38,7 +38,7 @@ export interface VehicleMetaOptions {
 	seats: number[]
 }
 
-export interface PaginatedVehicles {
+interface PaginatedVehicles {
 	data: Vehicle[]
 	meta: {
 		total: number

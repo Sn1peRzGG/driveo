@@ -1,4 +1,4 @@
-import { statsData } from '@/constants/factsItems'
+import { statsItems } from '@/constants/factsItems'
 import Image from 'next/image'
 
 export default function FactsSection() {
@@ -9,7 +9,7 @@ export default function FactsSection() {
 				alt='Skid Marks'
 				fill
 				style={{ objectFit: 'contain', objectPosition: 'left' }}
-				className='z-0 pointer-events-none scale-150 origin-left hidden lg:block'
+				className='z-0 pointer-events-none scale-150 origin-left hidden lg:block drag-none'
 				loading='eager'
 			/>
 
@@ -23,7 +23,7 @@ export default function FactsSection() {
 				</p>
 
 				<div className='mt-10 sm:mt-14 xl:mt-20 grid grid-cols-1 sm:grid-cols-2 xl:flex xl:justify-between gap-6 sm:gap-8 w-full max-w-5xl'>
-					{statsData.map((item, index) => {
+					{statsItems.map((item, index) => {
 						const IconComponent = item.icon
 
 						return (

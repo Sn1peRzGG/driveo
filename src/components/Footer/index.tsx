@@ -1,6 +1,6 @@
 'use client'
 
-import { contactItems } from '@/constants/footerItems'
+import { contactItems } from '@/constants/contactItems'
 import socialData from '@/constants/socialItems.json'
 import api from '@/src/lib/api'
 import { Category } from '@/src/types/category'
@@ -109,6 +109,22 @@ export default function Footer() {
 						<ul className='flex flex-col gap-2.5 font-normal text-[15px] md:text-[16px] text-text-muted'>
 							<li>
 								<Link
+									href='/'
+									className='hover:text-primary transition-colors duration-200'
+								>
+									Home
+								</Link>
+							</li>
+							<li>
+								<Link
+									href='/vehicles'
+									className='hover:text-primary transition-colors duration-200'
+								>
+									Vehicles
+								</Link>
+							</li>
+							<li>
+								<Link
 									href='/about'
 									className='hover:text-primary transition-colors duration-200'
 								>
@@ -125,23 +141,7 @@ export default function Footer() {
 							</li>
 							<li>
 								<Link
-									href='/gallery'
-									className='hover:text-primary transition-colors duration-200'
-								>
-									Gallery
-								</Link>
-							</li>
-							<li>
-								<Link
-									href='/blog'
-									className='hover:text-primary transition-colors duration-200'
-								>
-									Blog
-								</Link>
-							</li>
-							<li>
-								<Link
-									href='/faq'
+									href='/about#questions'
 									className='hover:text-primary transition-colors duration-200'
 								>
 									F.A.Q

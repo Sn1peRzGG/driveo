@@ -1,7 +1,5 @@
 'use client'
 
-import * as Select from '@radix-ui/react-select'
-import * as Tooltip from '@radix-ui/react-tooltip'
 import {
 	Calendar,
 	Check,
@@ -14,37 +12,32 @@ import {
 	X,
 } from 'lucide-react'
 import Image from 'next/image'
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 interface FieldTooltipProps {
 	text: string
 }
 
 const FieldTooltip = ({ text }: FieldTooltipProps) => {
+	const [isOpen, setIsOpen] = useState(false)
+
 	return (
-		<Tooltip.Provider delayDuration={200}>
-			<Tooltip.Root>
-				<Tooltip.Trigger asChild>
-					<button
-						type='button'
-						className='ml-1.5 inline-flex items-center justify-center text-text-subtle hover:text-primary transition-colors cursor-help outline-none'
-					>
-						<HelpCircle size={14} />
-					</button>
-				</Tooltip.Trigger>
-				<Tooltip.Portal>
-					<Tooltip.Content
-						side='top'
-						align='center'
-						sideOffset={4}
-						className='z-100 max-w-xs rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-md dark:bg-gray-800 animate-in fade-in zoom-in-95 duration-100'
-					>
-						{text}
-						<Tooltip.Arrow className='fill-gray-900 dark:fill-gray-800' />
-					</Tooltip.Content>
-				</Tooltip.Portal>
-			</Tooltip.Root>
-		</Tooltip.Provider>
+		<div className='relative inline-flex items-center ml-1.5'>
+			<button
+				type='button'
+				onMouseEnter={() => setIsOpen(true)}
+				onMouseLeave={() => setIsOpen(false)}
+				onClick={() => setIsOpen(prev => !prev)}
+				className='inline-flex items-center justify-center text-text-subtle hover:text-primary transition-colors cursor-help outline-none'
+			>
+				<HelpCircle size={14} />
+			</button>
+			{isOpen && (
+				<div className='absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 max-w-xs rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-md dark:bg-gray-800 pointer-events-none whitespace-nowrap'>
+					{text}
+				</div>
+			)}
+		</div>
 	)
 }
 
@@ -70,7 +63,7 @@ export const FormInput = ({
 
 	return (
 		<div className='w-full space-y-1.5 text-left'>
-			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center'>
+			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center cursor-text'>
 				{label}
 				{tooltipText && <FieldTooltip text={tooltipText} />}
 			</label>
@@ -106,6 +99,58 @@ export const FormInput = ({
 					</button>
 				)}
 			</div>
+
+			<div
+				className={`grid transition-all duration-300 ease-out ${
+					error ? 'grid-rows-[1fr] mt-1' : 'grid-rows-[0fr] mt-0'
+				}`}
+			>
+				<div className='overflow-hidden'>
+					<p
+						className={`ml-1 text-xs font-semibold text-accent transition-all duration-300 ${
+							error
+								? 'opacity-100 translate-y-0 scale-100'
+								: 'opacity-0 -translate-y-1 scale-95'
+						}`}
+					>
+						{error}
+					</p>
+				</div>
+			</div>
+		</div>
+	)
+}
+
+interface FormTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+	label: string
+	error?: string
+	tooltipText?: string
+}
+
+export const FormTextarea = ({
+	label,
+	error,
+	tooltipText,
+	...props
+}: FormTextareaProps) => {
+	return (
+		<div className='w-full space-y-1.5 text-left'>
+			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center cursor-text'>
+				{label}
+				{tooltipText && <FieldTooltip text={tooltipText} />}
+			</label>
+
+			<textarea
+				{...props}
+				className={`
+          w-full rounded-xl border bg-card-bg p-4 text-text-main outline-none transition-all text-sm font-medium resize-none
+          ${
+						error
+							? 'border-accent focus:ring-4 focus:ring-accent/10'
+							: 'border-border-main focus:border-primary focus:ring-4 focus:ring-[#64B496]/15'
+					}
+        `}
+			/>
 
 			<div
 				className={`grid transition-all duration-300 ease-out ${
@@ -164,7 +209,7 @@ export const FormFileField = ({
 
 	return (
 		<div className='w-full space-y-1.5 text-left'>
-			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center'>
+			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center cursor-text'>
 				{label}
 				{tooltipText && <FieldTooltip text={tooltipText} />}
 			</label>
@@ -269,29 +314,44 @@ export function FormSelect({
 	onChange,
 	placeholder = 'Select an option...',
 	disabled = false,
-	required = false,
+	required,
 	error,
 	tooltipText,
 }: FormSelectProps) {
+	const [isOpen, setIsOpen] = useState(false)
+	const dropdownRef = useRef<HTMLDivElement>(null)
+
+	const selectedOption = options.find(opt => opt.value === value)
+
+	useEffect(() => {
+		const handleClickOutside = (event: MouseEvent) => {
+			if (
+				dropdownRef.current &&
+				!dropdownRef.current.contains(event.target as Node)
+			) {
+				setIsOpen(false)
+			}
+		}
+		document.addEventListener('mousedown', handleClickOutside)
+		return () => document.removeEventListener('mousedown', handleClickOutside)
+	}, [])
+
 	return (
-		<div className='w-full space-y-1.5 text-left'>
-			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center'>
+		<div className='w-full space-y-1.5 text-left' ref={dropdownRef}>
+			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center cursor-text'>
 				{label}
 				{tooltipText && <FieldTooltip text={tooltipText} />}
 			</label>
 
-			<Select.Root
-				key={value}
-				value={value}
-				onValueChange={onChange}
-				disabled={disabled}
-				required={required}
-			>
-				<Select.Trigger
+			<div className='relative'>
+				<button
+					type='button'
+					disabled={disabled}
+					onClick={() => !disabled && setIsOpen(prev => !prev)}
 					className={`
             w-full h-11.5 px-4 flex items-center justify-between rounded-xl border bg-card-bg 
             text-sm font-medium text-text-main outline-none transition-all duration-200
-            disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer group data-placeholder:text-text-subtle
+            disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer group
             ${
 							error
 								? 'border-accent focus:ring-4 focus:ring-accent/10'
@@ -299,38 +359,46 @@ export function FormSelect({
 						}
           `}
 				>
-					<Select.Value placeholder={placeholder} />
-					<Select.Icon>
-						<ChevronDown className='w-4 h-4 text-text-subtle transition-transform duration-200 group-data-[state=open]:rotate-180 shrink-0' />
-					</Select.Icon>
-				</Select.Trigger>
-
-				<Select.Portal>
-					<Select.Content
-						position='popper'
-						sideOffset={6}
-						align='start'
-						style={{ width: 'var(--radix-select-trigger-width)' }}
-						className='z-100 bg-card-bg border border-border-main rounded-xl shadow-lg overflow-hidden will-change-[transform,opacity] animate-in fade-in slide-in-from-top-1 duration-150'
+					<span
+						className={`text-sm font-medium truncate ${selectedOption ? 'text-text-main' : 'text-text-main/50'}`}
 					>
-						<Select.Viewport className='p-1.5 space-y-0.5 max-h-60 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent'>
-							{options.map(option => (
-								<Select.Item
-									key={option.value}
-									value={option.value}
-									className='w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg text-text-muted hover:bg-main-bg focus:bg-main-bg outline-none cursor-pointer select-none data-[state=checked]:bg-primary data-[state=checked]:text-text-main transition-colors'
-								>
-									<Select.ItemText>{option.label}</Select.ItemText>
+						{selectedOption ? selectedOption.label : placeholder}
+					</span>
+					<ChevronDown
+						className={`w-4 h-4 text-text-subtle transition-transform duration-200 shrink-0 ${
+							isOpen ? 'rotate-180' : 'rotate-0'
+						}`}
+					/>
+				</button>
 
-									<Select.ItemIndicator>
-										<Check className='w-4 h-4' />
-									</Select.ItemIndicator>
-								</Select.Item>
-							))}
-						</Select.Viewport>
-					</Select.Content>
-				</Select.Portal>
-			</Select.Root>
+				{isOpen && (
+					<div className='absolute left-0 right-0 top-full mt-1.5 z-50 bg-card-bg border border-border-main rounded-xl shadow-lg overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150'>
+						<div className='p-1.5 space-y-0.5 max-h-60 overflow-y-auto'>
+							{options.map(option => {
+								const isSelected = option.value === value
+								return (
+									<button
+										key={option.value}
+										type='button'
+										onClick={() => {
+											onChange(option.value)
+											setIsOpen(false)
+										}}
+										className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg text-left outline-none cursor-pointer transition-colors ${
+											isSelected
+												? 'bg-primary text-text-main'
+												: 'text-text-muted hover:bg-main-bg focus:bg-main-bg'
+										}`}
+									>
+										<span>{option.label}</span>
+										{isSelected && <Check className='w-4 h-4' />}
+									</button>
+								)
+							})}
+						</div>
+					</div>
+				)}
+			</div>
 
 			<div
 				className={`grid transition-all duration-300 ease-out ${
@@ -379,29 +447,36 @@ export const FormBirthDatePicker = ({
 			input = input.slice(0, 8)
 		}
 
-		if (input.length === 8) {
-			const mm = input.slice(0, 2)
-			const dd = input.slice(2, 4)
-			const yyyy = input.slice(4, 8)
-			onChange(`${yyyy}-${mm}-${dd}`)
-		} else {
-			onChange(e.target.value)
+		let formatted = ''
+		if (input.length > 0) {
+			formatted = input.slice(0, 2)
+			if (input.length >= 3) {
+				formatted += '.' + input.slice(2, 4)
+			}
+			if (input.length >= 5) {
+				formatted += '.' + input.slice(4, 8)
+			}
 		}
+
+		onChange(formatted)
 	}
 
 	const displayValue = (() => {
 		if (!value) return ''
-		const datePart = value.split('T')[0]
-		if (datePart.includes('-')) {
-			const [yyyy, mm, dd] = datePart.split('-')
-			if (yyyy && mm && dd) return `${mm}/${dd}/${yyyy}`
+		if (/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return value
+
+		const cleanDate = value.split('T')[0]
+		const parts = cleanDate.split('-')
+		if (parts.length === 3) {
+			const [yyyy, mm, dd] = parts
+			if (yyyy && mm && dd) return `${dd}.${mm}.${yyyy}`
 		}
 		return value
 	})()
 
 	return (
 		<div className='w-full space-y-1.5 text-left'>
-			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center'>
+			<label className='ml-0.5 text-sm font-semibold text-text-muted inline-flex items-center cursor-text'>
 				{label}
 				{tooltipText && <FieldTooltip text={tooltipText} />}
 			</label>
@@ -414,7 +489,7 @@ export const FormBirthDatePicker = ({
 				<input
 					type='text'
 					inputMode='numeric'
-					placeholder='MM/DD/YYYY'
+					placeholder='DD.MM.YYYY'
 					value={displayValue}
 					onChange={handleInputChange}
 					required={required}

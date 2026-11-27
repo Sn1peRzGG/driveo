@@ -2,7 +2,7 @@
 
 import { FormBirthDatePicker, FormInput } from '@/src/components/ui/FormFields'
 import api from '@/src/lib/api'
-import { getApiError } from '@/src/utils/getApiError'
+import { getApiError } from '@/src/lib/errorHandler'
 import { getFieldErrors } from '@/src/utils/getFieldErrors'
 import {
 	ArrowRight,

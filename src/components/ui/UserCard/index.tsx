@@ -20,6 +20,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 import ConfirmModal from '../ConfirmModal'
 import UpdateModal from '../UpdateModal'
+import { formatDateToEuropean } from '@/src/utils/dateFormat'
 
 export default function UserCard({ user }: { user: User }) {
 	const { logout } = useLogout()
@@ -189,7 +190,9 @@ export default function UserCard({ user }: { user: User }) {
 								/>
 								<div className='min-w-0 flex items-center gap-1.5'>
 									<span className='truncate font-medium shrink-0'>
-										{user.birthDate ? user.birthDate.split('T')[0] : 'N/A'}
+										{user.birthDate
+											? formatDateToEuropean(user.birthDate)
+											: 'N/A'}
 									</span>
 								</div>
 							</div>

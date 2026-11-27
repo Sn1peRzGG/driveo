@@ -20,6 +20,7 @@ const eslintConfig = defineConfig([
 			'@typescript-eslint/no-unsafe-call': 'off',
 			'@typescript-eslint/no-unsafe-return': 'off',
 			'@typescript-eslint/no-unsafe-argument': 'off',
+			'@next/next/no-location-assign-relative-destination': 'off',
 		},
 	},
 	globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),

@@ -14,7 +14,15 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
-export default function HeroSection() {
+interface HeroSectionProps {
+	title: string
+	hideForm?: boolean
+}
+
+export default function HeroSection({
+	title,
+	hideForm = false,
+}: HeroSectionProps) {
 	const router = useRouter()
 
 	const [carType, setCarType] = useState<string>('')
@@ -76,13 +84,15 @@ export default function HeroSection() {
 	}
 
 	return (
-		<div className='rounded-[30px] xl:rounded-[40px] h-auto xl:h-165 bg-primary relative p-6 sm:p-10 xl:p-20 shadow-lg transition-colors duration-200'>
+		<div
+			className={`rounded-[30px] xl:rounded-[40px] h-auto xl:h-165 ${hideForm && 'xl:h-auto'} bg-primary relative p-6 sm:p-10 xl:p-20 shadow-lg transition-colors duration-200`}
+		>
 			<Image
 				src='/skid_marks.png'
 				alt='Skid Marks'
 				fill
 				style={{ objectFit: 'cover' }}
-				className='z-0 pointer-events-none rounded-[30px] xl:rounded-[40px]'
+				className='z-0 pointer-events-none rounded-[30px] xl:rounded-[40px] hidden lg:block drag-none'
 				loading='eager'
 			/>
 
@@ -92,13 +102,15 @@ export default function HeroSection() {
 				loading='eager'
 				width={700}
 				height={400}
-				className='absolute bottom-0 left-1/2 -translate-x-1/2 xl:translate-x-0 xl:left-1/3 w-3/4 xl:w-1/2 h-auto object-cover z-0 pointer-events-none blur-sm'
+				className={`absolute bottom-0 hidden xl:block left-1/2 -translate-x-1/2 xl:translate-x-0 xl:left-1/3 ${hideForm && 'xl:left-1/2!'} w-3/4 xl:w-1/2 h-auto object-cover z-0 pointer-events-none blur-sm`}
 			/>
 
 			<div className='flex flex-col xl:flex-row items-center justify-between h-full relative z-10 gap-12 xl:gap-0'>
-				<div className='h-full w-full xl:w-[60%] pt-6 xl:pt-22 relative z-10 font-work-sans text-white flex flex-col gap-5 xl:gap-7 text-center xl:text-left items-center xl:items-start'>
+				<div
+					className={`h-full w-full xl:w-[60%] pt-6 xl:pt-22 ${hideForm && 'pt-6!'} relative z-10 font-work-sans text-white flex flex-col gap-5 xl:gap-7 text-center xl:text-left items-center xl:items-start`}
+				>
 					<h1 className='font-bold text-4xl sm:text-5xl xl:text-6xl max-w-full xl:max-w-4/5 leading-tight'>
-						Experience the road like never before
+						{title}
 					</h1>
 					<p className='font-normal text-[15px] xl:text-[16px] max-w-full xl:max-w-2/3 text-white/90'>
 						Choose from our fleet of top-tier cars tailored for any travel
@@ -113,7 +125,9 @@ export default function HeroSection() {
 					</Link>
 				</div>
 
-				<div className='h-full w-full xl:w-1/3 bg-card-bg text-text-main rounded-[20px] shadow-2xl p-6 sm:p-10 flex flex-col items-center justify-between gap-5 relative z-10 border border-border-main transition-colors duration-200'>
+				<div
+					className={`h-full w-full xl:w-1/3 bg-card-bg text-text-main rounded-[20px] shadow-2xl p-6 sm:p-10 flex ${hideForm && 'hidden'} flex-col items-center justify-between gap-5 relative z-10 border border-border-main transition-colors duration-200`}
+				>
 					<h2 className='font-work-sans font-semibold text-[24px] xl:text-[28px] text-center text-main'>
 						Book your car
 					</h2>

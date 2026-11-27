@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { User } from '../types/user'
+import { AxiosError } from 'axios'
 
 export function useUser() {
 	const hasSession =
 		typeof window !== 'undefined' &&
 		localStorage.getItem('isLoggedIn') === 'true'
 
-	return useQuery<User | null>({
+	return useQuery<User | null, AxiosError>({
 		queryKey: ['user-me'],
 		queryFn: async () => {
 			try {
