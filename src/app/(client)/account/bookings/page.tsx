@@ -6,9 +6,17 @@ import ConfirmModal from '@/src/components/ui/ConfirmModal'
 import api, { BASE_URL } from '@/src/lib/api'
 import { Booking } from '@/src/types/booking'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calendar, Car, Loader2, MapPin, XCircle } from 'lucide-react'
+import {
+	Calendar,
+	Car,
+	CreditCard,
+	Loader2,
+	MapPin,
+	XCircle,
+} from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -19,6 +27,7 @@ interface CancelModalState {
 }
 
 export default function UserBookingsPage() {
+	const router = useRouter()
 	const [mounted, setMounted] = useState(false)
 	const queryClient = useQueryClient()
 	const [cancelModal, setCancelModal] = useState<CancelModalState>({
@@ -46,17 +55,31 @@ export default function UserBookingsPage() {
 	const cancelMutation = useMutation({
 		mutationFn: async (bookingId: string) => {
 			const { data } = await api.patch(`/bookings/${bookingId}/cancel`)
-			return data.data
+			return data.data ?? data
 		},
-		onSuccess: () => {
-			toast.success('Booking cancelled successfully')
+		onSuccess: (updatedBooking, bookingId) => {
 			queryClient.invalidateQueries({ queryKey: ['user-bookings'] })
 			setCancelModal({ isOpen: false, bookingId: null, message: '' })
+
+			if (
+				updatedBooking?.cancellationFee > 0 &&
+				!updatedBooking?.cancellationFeePaid
+			) {
+				toast.error(
+					`A cancellation fee of $${updatedBooking.cancellationFee.toFixed(2)} is required.`,
+				)
+				router.push(`/checkout/cancellation?id=${bookingId}`)
+			} else {
+				toast.success('Booking cancelled successfully')
+			}
 		},
 		onError: (error: any) => {
-			const errorMsg =
-				error?.response?.data?.message || 'Failed to cancel booking'
-			toast.error(errorMsg)
+			const message = error?.response?.data?.message
+			toast.error(
+				Array.isArray(message)
+					? message.join(', ')
+					: message || 'Failed to cancel booking',
+			)
 		},
 	})
 
@@ -123,7 +146,7 @@ export default function UserBookingsPage() {
 
 						<tbody className='divide-y divide-border-main'>
 							{safeBookings.map(booking => {
-								const vehicle = booking.vehicle || {}
+								const vehicle = booking.vehicle as any
 
 								const brandName =
 									typeof vehicle.brand === 'object' ? vehicle.brand?.name : ''
@@ -157,6 +180,8 @@ export default function UserBookingsPage() {
 
 								const canCancel =
 									booking.status === 'PENDING' || booking.status === 'CONFIRMED'
+
+								const isPendingPayment = booking.status === 'PENDING'
 
 								const isCancelling =
 									cancelMutation.isPending &&
@@ -233,6 +258,16 @@ export default function UserBookingsPage() {
 												>
 													<Car size={16} />
 												</Link>
+
+												{isPendingPayment && (
+													<Link
+														href={`/checkout?id=${booking._id}`}
+														className='p-2 rounded-lg border text-primary border-primary/30 bg-primary/10 hover:bg-primary/20 transition-all duration-200 active:scale-95 shadow-sm'
+														title='Pay Now'
+													>
+														<CreditCard size={16} />
+													</Link>
+												)}
 
 												{canCancel && (
 													<button

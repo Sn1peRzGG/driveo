@@ -5,7 +5,7 @@ import CalendarInput from '@/src/components/ui/CalendarInput'
 import DropdownInput, {
 	DropdownOption,
 } from '@/src/components/ui/DropdownInput'
-import { FormCheckbox } from '@/src/components/ui/formFields'
+import { FormCheckbox, FormInput } from '@/src/components/ui/formFields'
 import { useBreadcrumbs } from '@/src/context/BreadcrumbsContext'
 import { useBookingQuote, useCreateBooking } from '@/src/hooks/useCreateBooking'
 import { useUser } from '@/src/hooks/useUser'
@@ -211,7 +211,7 @@ export default function BookVehiclePage() {
 		}
 
 		try {
-			await createBookingAsync({
+			const response = await createBookingAsync({
 				vehicleId,
 				startDate,
 				endDate,
@@ -219,7 +219,13 @@ export default function BookVehiclePage() {
 				returnCity: quote.returnCity,
 				phoneNumber: phoneNumber.trim(),
 			})
-			router.push('/account/bookings')
+
+			const booking = response?.data ?? response
+			const bookingId = booking?._id
+
+			if (bookingId) {
+				router.push(`/checkout?id=${bookingId}`)
+			}
 		} catch (error: any) {
 			const message = error?.response?.data?.message
 			setFormError(
@@ -372,17 +378,15 @@ export default function BookVehiclePage() {
 							Contact Information
 						</h2>
 						<div>
-							<label className='mb-2 block text-xs font-semibold uppercase tracking-wider text-text-muted'>
-								Phone Number
-							</label>
-							<input
+							<FormInput
+								label='Phone Number'
 								type='tel'
+								placeholder='+49 171 1234567'
 								value={phoneNumber}
 								onChange={event => setPhoneNumber(event.target.value)}
 								required
 								autoComplete='tel'
-								placeholder='+49 171 1234567'
-								className='h-12 w-full rounded-xl border border-border-main bg-main-bg px-4 text-[15px] text-text-main transition-colors focus:border-primary focus:outline-none'
+								inputMode='tel'
 							/>
 						</div>
 					</section>
@@ -458,7 +462,7 @@ export default function BookVehiclePage() {
 								Checking Availability...
 							</>
 						) : (
-							'Confirm & Place Booking'
+							'Confirm & Proceed to Payment'
 						)}
 					</button>
 				</form>

@@ -32,7 +32,7 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 	const existingUserBooking = myBookings.find(
 		b =>
 			(typeof b.vehicle === 'string' ? b.vehicle : b.vehicle?._id) ===
-				vehicle._id && ['PENDING', 'CONFIRMED', 'ACTIVE'].includes(b.status),
+				vehicle._id && ['CONFIRMED', 'ACTIVE'].includes(b.status),
 	)
 
 	const currentIndex = vehicle.images.indexOf(selectedImage)
@@ -82,7 +82,8 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 						<div className='flex items-center gap-3'>
 							<Info size={20} className='shrink-0 text-primary' />
 							<span>
-								You have an active or upcoming booking for this vehicle (
+								You have an active or upcoming confirmed booking for this
+								vehicle (
 								{new Date(existingUserBooking.startDate).toLocaleDateString()} –{' '}
 								{new Date(existingUserBooking.endDate).toLocaleDateString()}
 								).
