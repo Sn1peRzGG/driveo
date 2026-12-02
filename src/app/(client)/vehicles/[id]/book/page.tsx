@@ -5,6 +5,8 @@ import CalendarInput from '@/src/components/ui/CalendarInput'
 import DropdownInput, {
 	DropdownOption,
 } from '@/src/components/ui/DropdownInput'
+import { FormCheckbox } from '@/src/components/ui/formFields'
+import { useBreadcrumbs } from '@/src/context/BreadcrumbsContext'
 import { useBookingQuote, useCreateBooking } from '@/src/hooks/useCreateBooking'
 import { useUser } from '@/src/hooks/useUser'
 import api, { BASE_URL } from '@/src/lib/api'
@@ -13,7 +15,6 @@ import { Vehicle } from '@/src/types/vehicle'
 import { useQuery } from '@tanstack/react-query'
 import {
 	AlertCircle,
-	ArrowLeft,
 	Calendar,
 	Car,
 	CheckCircle2,
@@ -31,6 +32,7 @@ export default function BookVehiclePage() {
 	const params = useParams()
 	const router = useRouter()
 	const vehicleId = params.id as string
+	const { setLabel } = useBreadcrumbs()
 
 	const { data: user, isLoading: isUserLoading } = useUser()
 	const { createBookingAsync, isCreating } = useCreateBooking()
@@ -56,6 +58,47 @@ export default function BookVehiclePage() {
 		enabled: Boolean(vehicleId),
 	})
 
+	const { data: allBookings = [] } = useQuery<any[]>({
+		queryKey: ['all-bookings-calendar'],
+		queryFn: async () => {
+			const { data } = await api.get('/bookings')
+			return data.data ?? data
+		},
+		enabled: Boolean(vehicleId),
+		retry: false,
+	})
+
+	const bookedDates = useMemo(() => {
+		const dates: string[] = []
+		const vehicleBookings = allBookings.filter(
+			b =>
+				(typeof b.vehicle === 'string' ? b.vehicle : b.vehicle?._id) ===
+					vehicleId && ['PENDING', 'CONFIRMED', 'ACTIVE'].includes(b.status),
+		)
+
+		for (const booking of vehicleBookings) {
+			const curr = new Date(booking.startDate)
+			const end = new Date(booking.endDate)
+			while (curr <= end) {
+				dates.push(curr.toISOString().split('T')[0])
+				curr.setDate(curr.getDate() + 1)
+			}
+		}
+		return Array.from(new Set(dates))
+	}, [allBookings, vehicleId])
+
+	const brandName =
+		typeof vehicle?.brand === 'object' ? vehicle.brand?.name : ''
+	const modelName =
+		typeof vehicle?.model === 'object' ? vehicle.model?.name : ''
+	const fullName = `${brandName} ${modelName}`.trim() || 'Vehicle'
+
+	useEffect(() => {
+		if (vehicleId && fullName && fullName !== 'Vehicle') {
+			setLabel(vehicleId, fullName)
+		}
+	}, [vehicleId, fullName, setLabel])
+
 	const { data: cities = [], isLoading: isCitiesLoading } = useQuery<City[]>({
 		queryKey: ['cities'],
 		queryFn: async () => {
@@ -75,6 +118,9 @@ export default function BookVehiclePage() {
 		[vehicleId, startDate, endDate, selectedReturnCity],
 	)
 
+	const [agreedToPolicy, setAgreedToPolicy] = useState(false)
+	const [policyError, setPolicyError] = useState('')
+
 	const {
 		data: quote,
 		isLoading: isQuoteLoading,
@@ -85,10 +131,14 @@ export default function BookVehiclePage() {
 	} = useBookingQuote(quoteParams, Boolean(vehicle))
 
 	useEffect(() => {
-		if (quote?.pickupCity && !selectedReturnCity) {
+		if (!quote) return
+
+		if (quote.isReturnCityLocked && quote.returnCity) {
+			setSelectedReturnCity(quote.returnCity)
+		} else if (quote.pickupCity && !selectedReturnCity) {
 			setSelectedReturnCity(quote.pickupCity)
 		}
-	}, [quote?.pickupCity, selectedReturnCity])
+	}, [quote, selectedReturnCity])
 
 	const cityOptions: DropdownOption[] = useMemo(
 		() =>
@@ -99,11 +149,6 @@ export default function BookVehiclePage() {
 		[cities],
 	)
 
-	const brandName =
-		typeof vehicle?.brand === 'object' ? vehicle.brand?.name : ''
-	const modelName =
-		typeof vehicle?.model === 'object' ? vehicle.model?.name : ''
-	const fullName = `${brandName} ${modelName}`.trim() || 'Vehicle'
 	const imageSrc = vehicle?.images?.[0]
 		? `${BASE_URL}${vehicle.images[0]}`
 		: null
@@ -158,6 +203,13 @@ export default function BookVehiclePage() {
 			return
 		}
 
+		if (!agreedToPolicy) {
+			setPolicyError(
+				'You must agree to the Booking & Cancellation Policy to proceed.',
+			)
+			return
+		}
+
 		try {
 			await createBookingAsync({
 				vehicleId,
@@ -192,17 +244,6 @@ export default function BookVehiclePage() {
 
 	return (
 		<div className='container-responsive mx-auto max-w-5xl px-4 py-10 font-work-sans'>
-			<Link
-				href={`/vehicles/${vehicleId}`}
-				className='group mb-6 inline-flex items-center gap-2 text-sm font-semibold text-text-muted transition-colors hover:text-primary'
-			>
-				<ArrowLeft
-					size={16}
-					className='transition-transform group-hover:-translate-x-1'
-				/>
-				Back to Vehicle
-			</Link>
-
 			<div className='mb-8'>
 				<h1 className='text-3xl font-extrabold tracking-tight text-text-main'>
 					Complete Your Booking
@@ -239,6 +280,7 @@ export default function BookVehiclePage() {
 									label='Select start date'
 									selectedDate={startDate}
 									onSelectDate={handleStartDateChange}
+									bookedDates={bookedDates}
 								/>
 							</div>
 							<div>
@@ -249,6 +291,7 @@ export default function BookVehiclePage() {
 									label='Select end date'
 									selectedDate={endDate}
 									onSelectDate={handleEndDateChange}
+									bookedDates={bookedDates}
 								/>
 							</div>
 						</div>
@@ -285,12 +328,28 @@ export default function BookVehiclePage() {
 								<DropdownInput
 									label='Select return city'
 									options={cityOptions}
-									selected={selectedReturnCity || quote?.pickupCity || ''}
+									selected={
+										quote?.isReturnCityLocked
+											? quote.returnCity
+											: selectedReturnCity || quote?.pickupCity || ''
+									}
 									onSelect={value => {
+										if (quote?.isReturnCityLocked) return
 										setFormError(null)
 										setSelectedReturnCity(value)
 									}}
+									disabled={Boolean(quote?.isReturnCityLocked)}
 								/>
+								{quote?.isReturnCityLocked ? (
+									<p className='mt-1 text-xs font-medium text-amber-600'>
+										Locked to {quote.returnCityName} because the vehicle has
+										another booking within 48 hours.
+									</p>
+								) : (
+									<p className='mt-1 text-xs text-text-muted'>
+										Choose your drop-off city.
+									</p>
+								)}
 								{isCitiesLoading && (
 									<p className='mt-1 text-xs text-text-muted'>
 										Loading cities...
@@ -299,23 +358,8 @@ export default function BookVehiclePage() {
 							</div>
 						</div>
 
-						{quote?.nextBooking && (
-							<div className='rounded-xl border border-border-main bg-ui-hover/60 p-3 text-sm'>
-								<p className='font-semibold text-text-main'>
-									Next scheduled booking
-								</p>
-								<p className='mt-1 text-text-muted'>
-									{new Date(quote.nextBooking.startDate).toLocaleDateString()} ·
-									Pickup in {quote.nextBooking.pickupCityName}
-								</p>
-								<p className='mt-1 text-xs text-text-muted'>
-									Your return city must match this booking&apos;s pickup city.
-								</p>
-							</div>
-						)}
-
-						{quote?.error && (
-							<div className='flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-600'>
+						{quote?.error && !quote?.isReturnCityLocked && (
+							<div className='flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-sm text-amber-600'>
 								<AlertCircle size={16} className='mt-0.5 shrink-0' />
 								<span>{quote.error}</span>
 							</div>
@@ -343,13 +387,47 @@ export default function BookVehiclePage() {
 						</div>
 					</section>
 
+					<section className='border-t border-border-main pt-4'>
+						<FormCheckbox
+							checked={agreedToPolicy}
+							error={policyError}
+							onChange={val => {
+								setAgreedToPolicy(val)
+								if (policyError) setPolicyError('')
+							}}
+						>
+							I have read and agree to the{' '}
+							<Link
+								href='/booking-policy'
+								target='_blank'
+								onClick={e => e.stopPropagation()}
+								className='font-semibold text-primary hover:underline'
+							>
+								Booking &amp; Cancellation Policy
+							</Link>{' '}
+							and{' '}
+							<Link
+								href='/terms'
+								target='_blank'
+								onClick={e => e.stopPropagation()}
+								className='font-semibold text-primary hover:underline'
+							>
+								Terms &amp; Conditions
+							</Link>
+							, including the tiered cancellation fee schedule (free more than 7
+							days before pickup, 25% fee within 7 days, and 50% or 1-day
+							minimum within 48 hours) and the 48-hour return location lock
+							rules.
+						</FormCheckbox>
+					</section>
+
 					{isQuoteError && (
 						<div className='flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500'>
 							<span>{quoteErrorMessage}</span>
 							<button
 								type='button'
 								onClick={() => refetchQuote()}
-								className='font-bold underline'
+								className='font-bold underline cursor-pointer'
 							>
 								Retry
 							</button>
@@ -364,7 +442,8 @@ export default function BookVehiclePage() {
 							isQuoteFetching ||
 							!quoteIsReady ||
 							!quote?.available ||
-							!phoneNumber.trim()
+							!phoneNumber.trim() ||
+							!agreedToPolicy
 						}
 						className='mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary py-4 font-bold text-white shadow-lg shadow-primary/25 transition-all hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50'
 					>
@@ -390,14 +469,15 @@ export default function BookVehiclePage() {
 						<ShieldCheck size={20} className='text-primary' />
 					</h2>
 
-					<div className='relative flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-border-main bg-main-bg'>
+					<div className='relative flex w-full aspect-video sm:aspect-4/3 items-center justify-center overflow-hidden rounded-xl border border-border-main bg-main-bg'>
 						{imageSrc ? (
 							<Image
 								src={imageSrc}
 								alt={fullName}
 								fill
-								className='object-cover transition-transform duration-300 hover:scale-105'
-								unoptimized
+								className='object-contain p-4 transition-transform duration-300 hover:scale-105'
+								sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw'
+								loading='eager'
 							/>
 						) : (
 							<Car size={36} className='text-text-subtle' />

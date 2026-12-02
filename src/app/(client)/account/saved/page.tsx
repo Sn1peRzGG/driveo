@@ -74,7 +74,7 @@ export default function UserSavedVehiclesPage() {
 														alt={fullName}
 														fill
 														className='object-contain p-1.5 pointer-events-none'
-														unoptimized
+														sizes='80px'
 													/>
 												) : (
 													<Car className='w-6 h-6 text-text-subtle' />

@@ -1,5 +1,6 @@
 'use client'
 
+import { useUserActions } from '@/src/hooks/useUserActions'
 import { BASE_URL } from '@/src/lib/api'
 import { Vehicle } from '@/src/types/vehicle'
 import { Heart } from 'lucide-react'
@@ -7,7 +8,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { DoorsIcon, FuelIcon, GearboxIcon, SeatIcon } from '../VehicleIcons'
-import { useUserActions } from '@/src/hooks/useUserActions'
 
 export default function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
 	const [activeSpec, setActiveSpec] = useState<string | null>(null)
@@ -102,7 +102,7 @@ export default function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
 							fill
 							loading='eager'
 							className='object-contain p-3 transition-transform duration-500 group-hover:scale-105 select-none'
-							unoptimized
+							sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw'
 						/>
 					</Link>
 				)}

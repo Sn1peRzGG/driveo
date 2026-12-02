@@ -3,6 +3,7 @@
 import Pagination from '@/src/components/ui/Pagination'
 import SortDropdown from '@/src/components/ui/SortDropdown'
 import VehicleCard from '@/src/components/ui/VehicleCard'
+import VehicleCardSkeleton from '@/src/components/ui/VehicleCardSkeleton'
 import VehicleFilter from '@/src/components/ui/VehicleFilter'
 import { SortOption, useVehicles } from '@/src/hooks/useVehicles'
 import { SlidersHorizontal, X } from 'lucide-react'
@@ -210,10 +211,16 @@ export default function VehiclesPage() {
 
 				<div className='w-full transition-all duration-200 ease-in-out'>
 					{isLoading && vehicles.length === 0 ? (
-						<div className='w-full flex items-center justify-center py-20'>
-							<div className='text-text-muted animate-pulse'>
-								Loading vehicles...
-							</div>
+						<div
+							className={`grid grid-cols-1 sm:grid-cols-2 gap-6 ${
+								isDesktopFilterOpen
+									? 'lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3'
+									: 'lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4'
+							}`}
+						>
+							{Array.from({ length: limit || 8 }).map((_, index) => (
+								<VehicleCardSkeleton key={index} />
+							))}
 						</div>
 					) : vehicles.length === 0 ? (
 						<div className='text-center py-20 bg-main-bg rounded-xl border border-dashed border-border-main'>

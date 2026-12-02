@@ -53,7 +53,7 @@ export function useVehicles() {
 	const page = pageParam ? parseInt(pageParam, 10) || 1 : 1
 
 	const limitParam = searchParams.get('limit')
-	const limit = limitParam ? parseInt(limitParam, 10) || 20 : 20
+	const limit = limitParam ? parseInt(limitParam, 10) || 24 : 24
 
 	const sortBy = (searchParams.get('sortBy') as SortOption) || 'default'
 
@@ -69,7 +69,7 @@ export function useVehicles() {
 				value === 'All Categories' ||
 				value === 'default' ||
 				(key === 'page' && value === '1') ||
-				(key === 'limit' && value === '20')
+				(key === 'limit' && value === '24')
 			) {
 				params.delete(key)
 			} else {

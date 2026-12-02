@@ -12,10 +12,20 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 
+interface CancelModalState {
+	isOpen: boolean
+	bookingId: string | null
+	message: string
+}
+
 export default function UserBookingsPage() {
 	const [mounted, setMounted] = useState(false)
 	const queryClient = useQueryClient()
-	const [bookingToCancel, setBookingToCancel] = useState<string | null>(null)
+	const [cancelModal, setCancelModal] = useState<CancelModalState>({
+		isOpen: false,
+		bookingId: null,
+		message: '',
+	})
 
 	useEffect(() => {
 		setMounted(true)
@@ -27,6 +37,10 @@ export default function UserBookingsPage() {
 			const { data } = await api.get('/bookings/my')
 			return data.data
 		},
+		staleTime: 0,
+		gcTime: 0,
+		refetchOnMount: 'always',
+		refetchOnWindowFocus: true,
 	})
 
 	const cancelMutation = useMutation({
@@ -37,7 +51,7 @@ export default function UserBookingsPage() {
 		onSuccess: () => {
 			toast.success('Booking cancelled successfully')
 			queryClient.invalidateQueries({ queryKey: ['user-bookings'] })
-			setBookingToCancel(null)
+			setCancelModal({ isOpen: false, bookingId: null, message: '' })
 		},
 		onError: (error: any) => {
 			const errorMsg =
@@ -51,9 +65,41 @@ export default function UserBookingsPage() {
 
 	const safeBookings = Array.isArray(bookings) ? bookings : []
 
+	const handleCancelClick = (booking: Booking) => {
+		const now = new Date().getTime()
+		const start = new Date(booking.startDate).getTime()
+		const hoursUntilStart = (start - now) / (1000 * 60 * 60)
+
+		const message = 'Are you sure you want to cancel this booking?'
+		let feeNotice = ''
+
+		if (hoursUntilStart > 168) {
+			feeNotice =
+				'Cancellation is completely free (more than 7 days before pickup).'
+		} else if (hoursUntilStart >= 48 && hoursUntilStart <= 168) {
+			const fee = (booking.totalPrice * 0.25).toFixed(2)
+			feeNotice = `Cancelling within 7 days incurs a 25% cancellation fee: $${fee}.`
+		} else if (hoursUntilStart >= 0 && hoursUntilStart < 48) {
+			const vehicleObj =
+				typeof booking.vehicle === 'object' ? booking.vehicle : null
+			const oneDay = vehicleObj?.pricePerDay ?? 0
+			const fee = Math.max(booking.totalPrice * 0.5, oneDay).toFixed(2)
+			feeNotice = `Cancelling within 48 hours incurs a late fee (50% or 1-day minimum): $${fee}.`
+		} else {
+			const fee = (booking.totalPrice * 0.5).toFixed(2)
+			feeNotice = `Cancelling past the start date incurs a 50% cancellation fee: $${fee}.`
+		}
+
+		setCancelModal({
+			isOpen: true,
+			bookingId: booking._id,
+			message: `${message} ${feeNotice}`,
+		})
+	}
+
 	const handleConfirmCancel = () => {
-		if (bookingToCancel) {
-			cancelMutation.mutate(bookingToCancel)
+		if (cancelModal.bookingId) {
+			cancelMutation.mutate(cancelModal.bookingId)
 		}
 	}
 
@@ -86,11 +132,6 @@ export default function UserBookingsPage() {
 									typeof vehicle.model === 'object' ? vehicle.model?.name : ''
 
 								const fullName = `${brandName} ${modelName}`.trim() || 'Vehicle'
-
-								const categoryName =
-									typeof vehicle.category === 'object'
-										? vehicle.category?.name
-										: ''
 
 								const imageSrc = vehicle.images?.[0]
 									? `${BASE_URL}${vehicle.images[0]}`
@@ -135,7 +176,7 @@ export default function UserBookingsPage() {
 															alt={fullName}
 															fill
 															className='object-contain p-1.5 pointer-events-none'
-															unoptimized
+															sizes='80px'
 														/>
 													) : (
 														<Car className='w-6 h-6 text-text-subtle' />
@@ -149,12 +190,6 @@ export default function UserBookingsPage() {
 													>
 														{fullName}
 													</Link>
-
-													{categoryName && (
-														<p className='text-xs text-text-muted truncate mt-0.5'>
-															{categoryName}
-														</p>
-													)}
 
 													<div className='mt-1'>
 														<BookingStatusBadge status={booking.status} />
@@ -203,7 +238,7 @@ export default function UserBookingsPage() {
 													<button
 														type='button'
 														disabled={isCancelling}
-														onClick={() => setBookingToCancel(booking._id)}
+														onClick={() => handleCancelClick(booking)}
 														className={`p-2 rounded-lg border transition-all duration-200 ${
 															isCancelling
 																? 'text-accent border-accent/20 bg-accent/10 opacity-70 cursor-not-allowed'
@@ -251,14 +286,16 @@ export default function UserBookingsPage() {
 			)}
 
 			<ConfirmModal
-				isOpen={Boolean(bookingToCancel)}
+				isOpen={cancelModal.isOpen}
 				isLoading={cancelMutation.isPending}
 				title='Cancel Booking'
-				description='Are you sure you want to cancel this booking? This action cannot be undone.'
+				description={cancelModal.message}
 				confirmText='Yes, Cancel'
 				cancelText='Keep Booking'
 				variant='danger'
-				onClose={() => setBookingToCancel(null)}
+				onClose={() =>
+					setCancelModal({ isOpen: false, bookingId: null, message: '' })
+				}
 				onConfirm={handleConfirmCancel}
 			/>
 		</div>

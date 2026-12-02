@@ -6,7 +6,7 @@ interface ApiErrorResponse {
 	statusCode?: number
 }
 
-export function extractErrorMessage(
+function extractErrorMessage(
 	error: unknown,
 	defaultMessage = 'An unexpected error occurred',
 ): string {

@@ -6,6 +6,7 @@ import { useLogout } from '@/src/hooks/useLogout'
 import { useUpdateUser } from '@/src/hooks/useUpdateUser'
 import { BASE_URL } from '@/src/lib/api'
 import { User } from '@/src/types/user'
+import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import {
 	Calendar,
 	Edit2,
@@ -20,7 +21,6 @@ import Image from 'next/image'
 import { useState } from 'react'
 import ConfirmModal from '../ConfirmModal'
 import UpdateModal from '../UpdateModal'
-import { formatDateToEuropean } from '@/src/utils/dateFormat'
 
 export default function UserCard({ user }: { user: User }) {
 	const { logout } = useLogout()
@@ -112,7 +112,7 @@ export default function UserCard({ user }: { user: User }) {
 									src={`${BASE_URL}${user.avatarUrl}`}
 									alt={user.firstName || 'User'}
 									fill
-									unoptimized
+									sizes='64px'
 									className='object-cover rounded-xl'
 								/>
 							) : (
@@ -155,7 +155,7 @@ export default function UserCard({ user }: { user: User }) {
 							type='button'
 							onClick={() => setShowUpdateModal(true)}
 							disabled={isUpdating}
-							className='inline-flex items-center justify-center gap-2 px-4 h-10 rounded-xl border border-border-main bg-card-bg text-sm font-bold text-text-muted hover:bg-main-bg active:scale-98 transition-all cursor-pointer shadow-md dark:shadow-black/40 disabled:opacity-50'
+							className='inline-flex items-center justify-center gap-2 px-4 h-10 rounded-xl border border-border-main bg-card-bg text-sm font-bold text-text-muted hover:bg-main-bg active:scale-[0.98] transition-all cursor-pointer shadow-md dark:shadow-black/40 disabled:opacity-50'
 						>
 							<Edit2 size={15} className='text-text-muted' />
 							{isUpdating ? 'Saving...' : 'Edit Profile'}
@@ -231,7 +231,7 @@ export default function UserCard({ user }: { user: User }) {
 								type='button'
 								onClick={() => setShowLogoutConfirm(true)}
 								disabled={isLoggingOut}
-								className='inline-flex items-center justify-center gap-2 px-4 h-9 w-full sm:w-auto rounded-lg border border-border-main bg-main-bg text-xs font-semibold text-text-main hover:bg-ui-hover active:scale-98 transition-all cursor-pointer shadow-sm'
+								className='inline-flex items-center justify-center gap-2 px-4 h-9 w-full sm:w-auto rounded-lg border border-border-main bg-main-bg text-xs font-semibold text-text-main hover:bg-ui-hover active:scale-[0.98] transition-all cursor-pointer shadow-sm'
 							>
 								<LogOut size={14} className='text-text-muted' />
 								Logout
@@ -252,7 +252,7 @@ export default function UserCard({ user }: { user: User }) {
 								type='button'
 								onClick={() => setShowDeleteAccountConfirm(true)}
 								disabled={isPending}
-								className='inline-flex items-center justify-center gap-2 px-4 h-9 w-full sm:w-auto rounded-lg border border-red-500/30 bg-main-bg text-xs font-semibold text-red-500 hover:bg-red-600 hover:text-white dark:hover:bg-red-600 active:scale-98 transition-all cursor-pointer shadow-sm'
+								className='inline-flex items-center justify-center gap-2 px-4 h-9 w-full sm:w-auto rounded-lg border border-red-500/30 bg-main-bg text-xs font-semibold text-red-500 hover:bg-red-600 hover:text-white dark:hover:bg-red-600 active:scale-[0.98] transition-all cursor-pointer shadow-sm'
 							>
 								<Trash2 size={14} />
 								Delete Account

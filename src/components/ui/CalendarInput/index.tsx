@@ -11,12 +11,14 @@ interface CalendarInputProps {
 	label: string
 	selectedDate: string
 	onSelectDate: (date: string) => void
+	bookedDates?: string[]
 }
 
 export default function CalendarInput({
 	label,
 	selectedDate,
 	onSelectDate,
+	bookedDates = [],
 }: CalendarInputProps) {
 	const [isOpen, setIsOpen] = useState(false)
 	const [currentMonth, setCurrentMonth] = useState(new Date())
@@ -143,22 +145,24 @@ export default function CalendarInput({
 						const dateObj = new Date(year, month, day)
 						dateObj.setHours(0, 0, 0, 0)
 
-						const isPastDate = dateObj < today
 						const formattedDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+						const isPastDate = dateObj < today
+						const isBooked = bookedDates.includes(formattedDate)
+						const isDisabled = isPastDate || isBooked
 						const isSelected = selectedDate === formattedDate
 
 						return (
 							<button
 								key={day}
 								type='button'
-								disabled={isPastDate}
+								disabled={isDisabled}
 								onClick={e => {
 									e.stopPropagation()
-									if (!isPastDate) handleDateSelect(day)
+									if (!isDisabled) handleDateSelect(day)
 								}}
 								className={`h-8 w-8 rounded-lg text-[13px] flex items-center justify-center transition-colors ${
-									isPastDate
-										? 'text-text-subtle/30 cursor-not-allowed bg-transparent'
+									isDisabled
+										? 'text-text-subtle/30 bg-ui-hover/40 cursor-not-allowed'
 										: isSelected
 											? 'bg-primary text-white font-semibold cursor-pointer'
 											: 'text-text-main hover:bg-ui-hover cursor-pointer'

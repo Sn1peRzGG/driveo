@@ -21,17 +21,13 @@ export interface BookingQuote {
 	pickupCityName: string
 	returnCity: string
 	returnCityName: string
+	isReturnCityLocked: boolean
 	rentalDays: number
 	pricePerDay: number
 	rentalSubtotal: number
 	isOneWay: boolean
 	oneWayFee: number
 	totalPrice: number
-	nextBooking: {
-		startDate: string
-		pickupCity: string
-		pickupCityName: string
-	} | null
 	error: string | null
 }
 
@@ -67,7 +63,10 @@ export function useBookingQuote(params: BookingQuoteParams, enabled = true) {
 			Boolean(params.vehicleId) &&
 			Boolean(params.startDate) &&
 			Boolean(params.endDate),
-		staleTime: 15_000,
+		staleTime: 0,
+		gcTime: 0,
+		refetchOnMount: 'always',
+		refetchOnWindowFocus: true,
 		retry: 1,
 	})
 }
