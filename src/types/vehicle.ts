@@ -38,7 +38,7 @@ export interface VehicleMetaOptions {
 	seats: number[]
 }
 
-interface PaginatedVehicles {
+export interface PaginatedVehicles {
 	data: Vehicle[]
 	meta: {
 		total: number

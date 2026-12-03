@@ -1,5 +1,11 @@
-export const formatDateToEuropean = (dateStr?: string | null): string => {
-	if (!dateStr) return ''
+export const formatDateToEuropean = (
+	dateInput?: string | Date | null,
+): string => {
+	if (!dateInput) return ''
+
+	const dateStr =
+		dateInput instanceof Date ? dateInput.toISOString() : dateInput
+
 	if (/^\d{2}\.\d{2}\.\d{4}$/.test(dateStr)) return dateStr
 
 	const cleanDate = dateStr.split('T')[0]
@@ -11,9 +17,16 @@ export const formatDateToEuropean = (dateStr?: string | null): string => {
 	return dateStr
 }
 
-export const parseEuropeanToISO = (dateStr: string): string => {
-	const [day, month, year] = dateStr.split('.')
-	return new Date(`${year}-${month}-${day}T00:00:00.000Z`).toISOString()
+export const parseEuropeanToISO = (dateStr?: string | null): string => {
+	if (!dateStr) return ''
+
+	const parts = dateStr.split('.')
+	if (parts.length !== 3) return ''
+
+	const [day, month, year] = parts
+	const parsed = new Date(`${year}-${month}-${day}T00:00:00.000Z`)
+
+	return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString()
 }
 
 export const validateBirthDate = (

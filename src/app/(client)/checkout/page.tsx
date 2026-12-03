@@ -11,6 +11,7 @@ import {
 	isValidExpiry,
 	isValidLuhn,
 } from '@/src/utils/card'
+import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
 	AlertCircle,
@@ -21,6 +22,8 @@ import {
 	Lock,
 	MapPin,
 	ShieldCheck,
+	Tag,
+	X,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChangeEvent, FormEvent, useState } from 'react'
@@ -35,6 +38,8 @@ export default function CheckoutPage() {
 	const [cardNumber, setCardNumber] = useState('')
 	const [expiryDate, setExpiryDate] = useState('')
 	const [cvc, setCvc] = useState('')
+	const [promoCodeInput, setPromoCodeInput] = useState('')
+	const [promoError, setPromoError] = useState<string | undefined>()
 	const [errors, setErrors] = useState<{
 		cardholderName?: string
 		cardNumber?: string
@@ -56,6 +61,35 @@ export default function CheckoutPage() {
 		},
 		enabled: Boolean(bookingId),
 	})
+
+	const { mutateAsync: applyPromoCode, isPending: isApplyingPromo } =
+		useMutation({
+			mutationFn: async (code?: string) => {
+				try {
+					const { data } = await api.patch(
+						`/bookings/${bookingId}/apply-promo`,
+						{
+							promoCode: code,
+						},
+					)
+					return data.data ?? data
+				} catch (error: any) {
+					const message = error?.response?.data?.message
+					const errorMessage = Array.isArray(message)
+						? message.join(', ')
+						: message || 'Invalid or expired promo code.'
+
+					setPromoError(errorMessage)
+					throw new Error(errorMessage)
+				}
+			},
+			onSuccess: () => {
+				setPromoError(undefined)
+				setPromoCodeInput('')
+				queryClient.invalidateQueries({ queryKey: ['booking', bookingId] })
+				queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
+			},
+		})
 
 	const { mutateAsync: confirmPayment, isPending: isSubmitting } = useMutation({
 		mutationFn: async () => {
@@ -92,6 +126,19 @@ export default function CheckoutPage() {
 		if (errors.cvc) {
 			setErrors(prev => ({ ...prev, cvc: undefined }))
 		}
+	}
+
+	const handleApplyPromo = async () => {
+		const trimmed = promoCodeInput.trim().toUpperCase()
+		if (!trimmed) {
+			setPromoError('Enter a promo code first.')
+			return
+		}
+		await applyPromoCode(trimmed)
+	}
+
+	const handleRemovePromo = async () => {
+		await applyPromoCode(undefined)
 	}
 
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -184,19 +231,14 @@ export default function CheckoutPage() {
 	const returnName =
 		typeof booking.returnCity === 'object' ? booking.returnCity?.name : ''
 
-	const formattedStart = new Date(booking.startDate).toLocaleDateString(
-		'en-US',
-		{
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric',
-		},
-	)
-	const formattedEnd = new Date(booking.endDate).toLocaleDateString('en-US', {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-	})
+	const formattedStart = formatDateToEuropean(booking.startDate)
+	const formattedEnd = formatDateToEuropean(booking.endDate)
+
+	const appliedPromoCode =
+		typeof booking.promoCode === 'object'
+			? booking.promoCode?.code
+			: booking.promoCode
+	const discountAmount = Number(booking.discountAmount ?? 0)
 
 	if (paymentSuccess || booking.status === 'CONFIRMED') {
 		return (
@@ -218,7 +260,7 @@ export default function CheckoutPage() {
 						</p>
 					</div>
 
-					<div className='rounded-xl border border-border-main bg-main-bg p-4 text-left text-sm space-y-2'>
+					<div className='space-y-2 rounded-xl border border-border-main bg-main-bg p-4 text-left text-sm'>
 						<div className='flex justify-between'>
 							<span className='text-text-muted'>Booking Reference:</span>
 							<span className='font-mono font-semibold text-text-main'>
@@ -413,12 +455,75 @@ export default function CheckoutPage() {
 						</div>
 					</div>
 
+					<div className='border-t border-border-main pt-4'>
+						{appliedPromoCode ? (
+							<div className='flex items-center justify-between rounded-xl border border-green-500/30 bg-green-500/10 px-3.5 py-2.5 text-sm'>
+								<div className='flex items-center gap-2 text-green-500'>
+									<Tag size={15} />
+									<span className='font-mono font-bold'>
+										{appliedPromoCode}
+									</span>
+								</div>
+								<button
+									type='button'
+									onClick={handleRemovePromo}
+									disabled={isApplyingPromo}
+									className='cursor-pointer text-text-muted transition-colors hover:text-red-500 disabled:opacity-50'
+									aria-label='Remove promo code'
+								>
+									{isApplyingPromo ? (
+										<Loader2 size={15} className='animate-spin' />
+									) : (
+										<X size={15} />
+									)}
+								</button>
+							</div>
+						) : (
+							<div className='space-y-2'>
+								<div className='flex items-start gap-2'>
+									<div className='flex-1'>
+										<FormInput
+											label='Promo Code'
+											placeholder='SUMMER2026'
+											value={promoCodeInput}
+											onChange={e => {
+												setPromoCodeInput(e.target.value.toUpperCase())
+												if (promoError) setPromoError(undefined)
+											}}
+											error={promoError}
+											autoComplete='off'
+										/>
+									</div>
+									<button
+										type='button'
+										onClick={handleApplyPromo}
+										disabled={isApplyingPromo || !promoCodeInput.trim()}
+										className='mt-7 cursor-pointer rounded-xl border border-border-main bg-main-bg px-4 py-3 text-sm font-bold text-text-main transition-all hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50'
+									>
+										{isApplyingPromo ? (
+											<Loader2 size={16} className='animate-spin' />
+										) : (
+											'Apply'
+										)}
+									</button>
+								</div>
+							</div>
+						)}
+					</div>
+
 					{Number(booking.oneWayFee) > 0 && (
 						<div className='flex items-center justify-between border-t border-border-main pt-4 text-sm text-primary'>
 							<span>One-way fee:</span>
 							<span className='font-bold'>
 								${Number(booking.oneWayFee).toFixed(2)}
 							</span>
+						</div>
+					)}
+
+					{discountAmount > 0 && (
+						<div className='flex items-center justify-between border-t border-border-main pt-4 text-sm text-green-500'>
+							<span>Promo discount:</span>
+							<span className='font-bold'>-${discountAmount.toFixed(2)}</span>
 						</div>
 					)}
 

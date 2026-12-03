@@ -5,6 +5,7 @@ import BookingStatusBadge from '@/src/components/ui/BookingStatusBadge'
 import ConfirmModal from '@/src/components/ui/ConfirmModal'
 import api, { BASE_URL } from '@/src/lib/api'
 import { Booking } from '@/src/types/booking'
+import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
 	Calendar,
@@ -170,13 +171,11 @@ export default function UserBookingsPage() {
 										? booking.returnCity?.name
 										: 'City'
 
-								const startDateFormatted = new Date(
+								const startDateFormatted = formatDateToEuropean(
 									booking.startDate,
-								).toLocaleDateString()
+								)
 
-								const endDateFormatted = new Date(
-									booking.endDate,
-								).toLocaleDateString()
+								const endDateFormatted = formatDateToEuropean(booking.endDate)
 
 								const canCancel =
 									booking.status === 'PENDING' || booking.status === 'CONFIRMED'
