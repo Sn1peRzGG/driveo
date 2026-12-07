@@ -3,7 +3,6 @@
 import Loading from '@/src/app/loading'
 import { useUserActions } from '@/src/hooks/useUserActions'
 import { BASE_URL } from '@/src/lib/api'
-import { Vehicle } from '@/src/types/vehicle'
 import { ArrowUpRight, Car, Heart, Loader2, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -11,20 +10,20 @@ import { useEffect, useState } from 'react'
 
 export default function UserSavedVehiclesPage() {
 	const [mounted, setMounted] = useState(false)
-	const { user, isLoading, loadingStates, toggleSaved } = useUserActions()
+	const {
+		savedVehicles,
+		isLoading,
+		isLoadingSaved,
+		loadingStates,
+		toggleSaved,
+	} = useUserActions()
 
 	useEffect(() => {
 		setMounted(true)
 	}, [])
 
 	if (!mounted) return null
-	if (isLoading) return <Loading />
-
-	const savedVehicles = Array.isArray(user?.savedVehicles)
-		? (user.savedVehicles.filter(
-				(item): item is Vehicle => typeof item === 'object' && item !== null,
-			) as Vehicle[])
-		: []
+	if (isLoading || isLoadingSaved) return <Loading />
 
 	return (
 		<div className='container-responsive p-6 max-w-5xl mx-auto'>

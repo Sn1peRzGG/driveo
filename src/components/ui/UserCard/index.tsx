@@ -9,7 +9,10 @@ import { User } from '@/src/types/user'
 import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import {
 	Calendar,
+	CalendarCheck,
+	ChevronRight,
 	Edit2,
+	Heart,
 	LogOut,
 	Mail,
 	MapPin,
@@ -18,6 +21,7 @@ import {
 	Trash2,
 } from 'lucide-react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useState } from 'react'
 import ConfirmModal from '../ConfirmModal'
 import UpdateModal from '../UpdateModal'
@@ -209,6 +213,47 @@ export default function UserCard({ user }: { user: User }) {
 								</div>
 							</div>
 						</div>
+					</div>
+				</div>
+
+				<div className='space-y-3'>
+					<h4 className='text-xs font-bold text-text-subtle uppercase tracking-wider pl-1'>
+						Activity
+					</h4>
+					<div className='bg-card-bg border border-border-main/80 rounded-xl overflow-hidden shadow-sm divide-y divide-border-main'>
+						<Link
+							href='/account/bookings'
+							className='flex items-center justify-between p-4 sm:px-6 text-sm font-medium text-text-main hover:bg-ui-hover transition-colors group'
+						>
+							<div className='flex items-center gap-3'>
+								<CalendarCheck
+									size={18}
+									className='text-text-subtle group-hover:text-text-main transition-colors'
+								/>
+								<span>Bookings</span>
+							</div>
+							<ChevronRight
+								size={16}
+								className='text-text-subtle group-hover:translate-x-0.5 transition-transform'
+							/>
+						</Link>
+
+						<Link
+							href='/account/saved'
+							className='flex items-center justify-between p-4 sm:px-6 text-sm font-medium text-text-main hover:bg-ui-hover transition-colors group'
+						>
+							<div className='flex items-center gap-3'>
+								<Heart
+									size={18}
+									className='text-text-subtle group-hover:text-text-main transition-colors'
+								/>
+								<span>Saved Cars</span>
+							</div>
+							<ChevronRight
+								size={16}
+								className='text-text-subtle group-hover:translate-x-0.5 transition-transform'
+							/>
+						</Link>
 					</div>
 				</div>
 

@@ -16,7 +16,8 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 
 	const [selectedImage, setSelectedImage] = useState(vehicle.images[0])
 	const [direction, setDirection] = useState<'left' | 'right'>('right')
-	const { loadingStates, isInSaved, toggleSaved } = useUserActions()
+	const { isInSaved, isLoadingSaved, loadingStates, toggleSaved } =
+		useUserActions()
 
 	const isSaved = isInSaved(vehicle._id)
 	const isSaving = loadingStates[vehicle._id] === 'saved'
@@ -246,7 +247,7 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 					<button
 						type='button'
 						onClick={handleToggleSaved}
-						disabled={isSaving}
+						disabled={isLoadingSaved || isSaving}
 						aria-label={isSaved ? 'Remove from saved' : 'Add to saved'}
 						aria-pressed={isSaved}
 						className={`aspect-square shrink-0 flex items-center justify-center rounded-xl border transition-all duration-300 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${

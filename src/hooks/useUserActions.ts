@@ -2,7 +2,8 @@
 
 import { useUser } from '@/src/hooks/useUser'
 import { User } from '@/src/types/user'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Vehicle } from '@/src/types/vehicle'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../lib/api'
@@ -27,18 +28,30 @@ export function useUserActions() {
 		isLoading: boolean
 	}
 
+	const { data: savedVehicles = [], isLoading: isLoadingSaved } = useQuery<
+		Vehicle[]
+	>({
+		queryKey: ['saved-vehicles'],
+		queryFn: async () => {
+			const { data } = await api.get('/users/saved/me')
+			return data.data ?? data
+		},
+		enabled: !!user,
+	})
+
 	const [loadingStates, setLoadingStates] = useState<LoadingState>({})
 
 	const toggleSavedMutation = useMutation({
 		mutationFn: async (vehicleId: string) => {
 			const { data } = await api.post(`/users/saved/${vehicleId}`)
-			return data.data
+			return data.data ?? data
 		},
-		onSuccess: newSavedVehicles => {
-			queryClient.setQueryData(['user-me'], (oldUser: User) => {
-				if (!oldUser) return oldUser
-				return { ...oldUser, savedVehicles: newSavedVehicles }
-			})
+		onSuccess: updatedList => {
+			if (Array.isArray(updatedList)) {
+				queryClient.setQueryData(['saved-vehicles'], updatedList)
+			} else {
+				queryClient.invalidateQueries({ queryKey: ['saved-vehicles'] })
+			}
 		},
 	})
 
@@ -76,12 +89,15 @@ export function useUserActions() {
 		[],
 	)
 
-	const isInSaved = (vehicleId: string) =>
-		Array.isArray(user?.savedVehicles) &&
-		user.savedVehicles.some(item => {
-			if (typeof item === 'string') return item === vehicleId
-			return String(item?._id) === vehicleId
-		})
+	const isInSaved = useCallback(
+		(vehicleId: string) =>
+			Array.isArray(savedVehicles) &&
+			savedVehicles.some(item => {
+				if (typeof item === 'string') return item === vehicleId
+				return String(item?._id) === vehicleId
+			}),
+		[savedVehicles],
+	)
 
 	const toggleSaved = useCallback(
 		(vehicleId: string) => {
@@ -157,7 +173,9 @@ export function useUserActions() {
 
 	return {
 		user,
+		savedVehicles,
 		isLoading,
+		isLoadingSaved,
 		loadingStates,
 		isInSaved,
 		toggleSaved,

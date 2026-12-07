@@ -12,7 +12,8 @@ import { DoorsIcon, FuelIcon, GearboxIcon, SeatIcon } from '../VehicleIcons'
 export default function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
 	const [activeSpec, setActiveSpec] = useState<string | null>(null)
 	const specsRef = useRef<HTMLDivElement>(null)
-	const { loadingStates, isInSaved, toggleSaved } = useUserActions()
+	const { isInSaved, isLoadingSaved, loadingStates, toggleSaved } =
+		useUserActions()
 
 	const isSaved = isInSaved(vehicle._id)
 	const isSaving = loadingStates[vehicle._id] === 'saved'
