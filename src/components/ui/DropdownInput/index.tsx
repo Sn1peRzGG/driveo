@@ -61,7 +61,6 @@ export default function DropdownInput({
 		setPosition(null)
 	}
 
-	// Position the portal dropdown relative to its trigger.
 	useEffect(() => {
 		if (!isOpen || !portal) return
 
@@ -101,7 +100,6 @@ export default function DropdownInput({
 		}
 	}, [isOpen, portal])
 
-	// Close when clicking outside the trigger and dropdown.
 	useEffect(() => {
 		function handleClickOutside(event: MouseEvent) {
 			const target = event.target as Node
@@ -121,7 +119,6 @@ export default function DropdownInput({
 		return () => document.removeEventListener('mousedown', handleClickOutside)
 	}, [])
 
-	// Close on Escape.
 	useEffect(() => {
 		function handleKeyDown(event: KeyboardEvent) {
 			if (event.key === 'Escape') closeDropdown()
