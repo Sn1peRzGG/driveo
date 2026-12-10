@@ -2,9 +2,9 @@
 
 import {
 	BACK_OFFICE_ROLES,
-	FLEET_ROLES,
-	hasRole,
+	STAFF_ROLES,
 	SYSTEM_ROLES,
+	hasRole,
 } from '@/src/lib/adminAccess'
 import type { UserRole } from '@/src/types/user'
 import {
@@ -19,6 +19,7 @@ import {
 	FolderTree,
 	Layers,
 	LayoutDashboard,
+	Mail,
 	MapPin,
 	ShieldAlert,
 	Ticket,
@@ -32,100 +33,48 @@ interface MenuItem {
 	name: string
 	href: string
 	icon: LucideIcon
-	roles: UserRole[]
 }
 
 interface MenuGroup {
 	title: string
+	roles: UserRole[]
 	items: MenuItem[]
 }
 
 const MENU_GROUPS: MenuGroup[] = [
 	{
 		title: 'Management',
+		roles: BACK_OFFICE_ROLES,
 		items: [
-			{
-				name: 'Dashboard',
-				href: '/admin',
-				icon: LayoutDashboard,
-				roles: BACK_OFFICE_ROLES,
-			},
-			{
-				name: 'Bookings',
-				href: '/admin/bookings',
-				icon: CalendarCheck,
-				roles: BACK_OFFICE_ROLES,
-			},
-			{
-				name: 'Vehicles',
-				href: '/admin/vehicles',
-				icon: Car,
-				roles: BACK_OFFICE_ROLES,
-			},
-			{
-				name: 'Users',
-				href: '/admin/users',
-				icon: Users,
-				roles: BACK_OFFICE_ROLES,
-			},
+			{ name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
+			{ name: 'Bookings', href: '/admin/bookings', icon: CalendarCheck },
+			{ name: 'Vehicles', href: '/admin/vehicles', icon: Car },
+			{ name: 'Users', href: '/admin/users', icon: Users },
+			{ name: 'Contacts', href: '/admin/contacts', icon: Mail },
 		],
 	},
 	{
 		title: 'Fleet & Catalog',
+		roles: STAFF_ROLES,
 		items: [
-			{
-				name: 'Brands',
-				href: '/admin/brands',
-				icon: Bookmark,
-				roles: FLEET_ROLES,
-			},
-			{
-				name: 'Models',
-				href: '/admin/models',
-				icon: Layers,
-				roles: FLEET_ROLES,
-			},
-			{
-				name: 'Categories',
-				href: '/admin/categories',
-				icon: FolderTree,
-				roles: FLEET_ROLES,
-			},
-			{
-				name: 'Cities',
-				href: '/admin/cities',
-				icon: MapPin,
-				roles: FLEET_ROLES,
-			},
+			{ name: 'Brands', href: '/admin/brands', icon: Bookmark },
+			{ name: 'Models', href: '/admin/models', icon: Layers },
+			{ name: 'Categories', href: '/admin/categories', icon: FolderTree },
+			{ name: 'Cities', href: '/admin/cities', icon: MapPin },
 			{
 				name: 'One-Way Fees',
 				href: '/admin/one-way-fees',
 				icon: ArrowLeftRight,
-				roles: FLEET_ROLES,
 			},
-			{
-				name: 'Promo Codes',
-				href: '/admin/promo-codes',
-				icon: Ticket,
-				roles: FLEET_ROLES,
-			},
+			{ name: 'Promo Codes', href: '/admin/promo-codes', icon: Ticket },
 		],
 	},
 	{
 		title: 'System & Logs',
+		roles: SYSTEM_ROLES,
 		items: [
-			{
-				name: 'Admin Logs',
-				href: '/admin/logs/admin',
-				icon: FileText,
-				roles: SYSTEM_ROLES,
-			},
-			{
-				name: 'Global Logs',
-				href: '/admin/logs/global',
-				icon: ShieldAlert,
-				roles: SYSTEM_ROLES,
-			},
+			{ name: 'Admin Logs', href: '/admin/logs/admin', icon: FileText },
+			{ name: 'Global Logs', href: '/admin/logs/global', icon: ShieldAlert },
 		],
 	},
 ]
@@ -143,10 +92,9 @@ export default function Sidebar({
 }: SidebarProps) {
 	const pathname = usePathname()
 
-	const visibleGroups = MENU_GROUPS.map(group => ({
-		...group,
-		items: group.items.filter(item => hasRole(userRole, item.roles)),
-	})).filter(group => group.items.length > 0)
+	const visibleGroups = MENU_GROUPS.filter(group =>
+		hasRole(userRole, group.roles),
+	)
 
 	return (
 		<aside

@@ -1,6 +1,6 @@
 import { Vehicle } from './vehicle'
 
-export type PromoCodeType = 'GLOBAL' | 'PER_VEHICLE'
+type PromoCodeType = 'GLOBAL' | 'PER_VEHICLE'
 
 export interface PromoCode {
 	_id: string
@@ -14,14 +14,4 @@ export interface PromoCode {
 	usageCount: number
 	createdAt?: string
 	updatedAt?: string
-}
-
-export interface CreatePromoCodePayload {
-	code: string
-	type: PromoCodeType
-	vehicle?: string
-	discountPercentage: number
-	startDate: string
-	endDate: string
-	usageLimit?: number
 }

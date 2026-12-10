@@ -37,18 +37,3 @@ export interface VehicleMetaOptions {
 	fuelTypes: string[]
 	seats: number[]
 }
-
-export interface PaginatedVehicles {
-	data: Vehicle[]
-	meta: {
-		total: number
-		page: number
-		limit: number
-		pages: number
-		minPrice: number
-		maxPrice: number
-		minYear: number
-		maxYear: number
-		options: VehicleMetaOptions
-	}
-}

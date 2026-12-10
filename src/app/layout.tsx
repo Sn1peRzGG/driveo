@@ -4,6 +4,7 @@ import { Inter, Work_Sans } from 'next/font/google'
 import { Toaster } from 'react-hot-toast'
 import QueryProvider from '../lib/QueryProvider'
 import './globals.css'
+import CookieConsent from '../components/ui/CookieConsent'
 
 const workSans = Work_Sans({
 	subsets: ['latin'],
@@ -97,6 +98,7 @@ export default function RootLayout({
 								},
 							}}
 						/>
+						<CookieConsent policyHref='/privacy' />
 						{children}
 					</ThemeProvider>
 				</QueryProvider>

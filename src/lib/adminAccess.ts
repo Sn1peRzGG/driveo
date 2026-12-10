@@ -15,7 +15,7 @@ const rolesFrom = (minRole: UserRole) =>
 
 export const STAFF_ROLES: UserRole[] = rolesFrom('ADMIN')
 export const BACK_OFFICE_ROLES: UserRole[] = rolesFrom('ADMIN')
-export const FLEET_ROLES: UserRole[] = rolesFrom('FLEET_ADMIN')
+const FLEET_ROLES: UserRole[] = rolesFrom('FLEET_ADMIN')
 export const SYSTEM_ROLES: UserRole[] = rolesFrom('SYSADMIN')
 
 const SYSADMIN_ASSIGNABLE: UserRole[] = ['USER', 'ADMIN', 'FLEET_ADMIN']
@@ -30,6 +30,7 @@ const ROUTE_ACCESS: { prefix: string; roles: UserRole[] }[] = [
 	{ prefix: '/admin/bookings', roles: BACK_OFFICE_ROLES },
 	{ prefix: '/admin/vehicles', roles: BACK_OFFICE_ROLES },
 	{ prefix: '/admin/users', roles: BACK_OFFICE_ROLES },
+	{ prefix: '/admin/contacts', roles: BACK_OFFICE_ROLES },
 	{ prefix: '/admin/brands', roles: FLEET_ROLES },
 	{ prefix: '/admin/models', roles: FLEET_ROLES },
 	{ prefix: '/admin/categories', roles: FLEET_ROLES },

@@ -54,3 +54,10 @@ const dateTimeSecondsFormatter = new Intl.DateTimeFormat(LOCALE, {
 
 export const formatDateTimeSeconds = (value?: string | null) =>
 	value ? dateTimeSecondsFormatter.format(new Date(value)) : '—'
+
+const toDateTimeInputValue = (value?: string | null) => {
+	if (!value) return ''
+	const date = new Date(value)
+	const offsetMs = date.getTimezoneOffset() * 60 * 1000
+	return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16)
+}
