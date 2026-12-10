@@ -12,7 +12,7 @@ import {
 } from '@/src/hooks/admin/useAdminVehicles'
 import { BASE_URL } from '@/src/lib/api'
 import { formatCurrency } from '@/src/lib/format'
-import { Car, Eye, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { Car, Eye, Pencil, Plus, Power, RotateCcw, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import { useState } from 'react'
 import { ToggleBadge } from '../_components/AdminBadges'
@@ -100,6 +100,7 @@ export default function AdminVehiclesPage() {
 		isSaving,
 		isTogglingAvailability,
 		isDeleting,
+		isRestoring,
 		setSearch,
 		setFilter,
 		setPage,
@@ -109,6 +110,7 @@ export default function AdminVehiclesPage() {
 		updateVehicle,
 		setAvailability,
 		deleteVehicle,
+		restoreVehicle,
 	} = useAdminVehicles()
 
 	const [formTarget, setFormTarget] = useState<AdminVehicle | 'create' | null>(
@@ -206,12 +208,24 @@ export default function AdminVehiclesPage() {
 							disabled: isTogglingAvailability,
 							onClick: () => setAvailability(vehicle._id, !vehicle.isAvailable),
 						},
-						{
-							label: 'Delete vehicle',
-							icon: Trash2,
-							variant: 'danger',
-							onClick: () => setDeleteTarget(vehicle),
-						},
+						...(vehicle.isDeleted
+							? [
+									{
+										label: 'Restore vehicle',
+										icon: RotateCcw,
+										disabled: isRestoring,
+										onClick: () => restoreVehicle(vehicle._id),
+									},
+								]
+							: [
+									{
+										label: 'Delete vehicle',
+										icon: Trash2,
+										variant: 'danger' as const,
+										disabled: isDeleting,
+										onClick: () => setDeleteTarget(vehicle),
+									},
+								]),
 					]}
 				/>
 			),

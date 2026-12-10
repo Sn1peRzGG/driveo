@@ -5,7 +5,14 @@ import api, { BASE_URL } from '@/src/lib/api'
 import { Vehicle } from '@/src/types/vehicle'
 import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import { useQuery } from '@tanstack/react-query'
-import { Check, ChevronLeft, ChevronRight, Heart, Info } from 'lucide-react'
+import {
+	AlertTriangle,
+	Check,
+	ChevronLeft,
+	ChevronRight,
+	Heart,
+	Info,
+} from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -13,6 +20,9 @@ import { DoorsIcon, FuelIcon, GearboxIcon, SeatIcon } from '../VehicleIcons'
 
 export default function FullVehicleCard(vehicle: Vehicle) {
 	const carFeatures = vehicle.features?.length > 0 ? vehicle.features : []
+
+	const isDeleted = Boolean(vehicle.isDeleted)
+	const isUnavailable = isDeleted || vehicle.isAvailable === false
 
 	const [selectedImage, setSelectedImage] = useState(vehicle.images[0])
 	const [direction, setDirection] = useState<'left' | 'right'>('right')
@@ -48,6 +58,7 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 	const handleToggleSaved = (e: React.MouseEvent) => {
 		e.preventDefault()
 		e.stopPropagation()
+		if (isUnavailable) return
 		toggleSaved(vehicle._id)
 	}
 
@@ -78,26 +89,6 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 						<span className='text-base text-text-muted'>/ day</span>
 					</div>
 				</div>
-
-				{existingUserBooking && (
-					<div className='flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 text-sm text-text-main'>
-						<div className='flex items-center gap-3'>
-							<Info size={20} className='shrink-0 text-primary' />
-							<span>
-								You have an active or upcoming confirmed booking for this
-								vehicle ({formatDateToEuropean(existingUserBooking.startDate)} –{' '}
-								{formatDateToEuropean(existingUserBooking.endDate)}
-								).
-							</span>
-						</div>
-						<Link
-							href='/account/bookings'
-							className='font-bold text-primary hover:underline whitespace-nowrap'
-						>
-							View
-						</Link>
-					</div>
-				)}
 
 				<div className='relative h-75 md:h-95 w-full flex items-center justify-center overflow-hidden rounded-3xl bg-linear-to-b from-card-bg to-card-bg/50 border border-border-main p-4 shadow-xl backdrop-blur-xl group'>
 					{vehicle.images.map((img, idx) => {
@@ -188,6 +179,50 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 			</div>
 
 			<div className='flex flex-col gap-6'>
+				{isUnavailable && (
+					<div
+						role='status'
+						className='flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-text-main'
+					>
+						<AlertTriangle
+							size={20}
+							className='mt-0.5 shrink-0 text-amber-500'
+						/>
+						<div className='space-y-0.5'>
+							<p className='font-semibold text-text-main'>
+								{isDeleted
+									? 'This vehicle has been removed from the catalog'
+									: 'This vehicle is currently unavailable'}
+							</p>
+							<p className='text-text-muted'>
+								{isDeleted
+									? 'New rentals are disabled for this vehicle, though existing booking records remain accessible.'
+									: 'This vehicle cannot be booked right now. Please check back later or browse other available vehicles.'}
+							</p>
+						</div>
+					</div>
+				)}
+
+				{existingUserBooking && (
+					<div className='flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 text-sm text-text-main'>
+						<div className='flex items-center gap-3'>
+							<Info size={20} className='shrink-0 text-primary' />
+							<span>
+								You have an active or upcoming confirmed booking for this
+								vehicle ({formatDateToEuropean(existingUserBooking.startDate)} –{' '}
+								{formatDateToEuropean(existingUserBooking.endDate)}
+								).
+							</span>
+						</div>
+						<Link
+							href='/account/bookings'
+							className='font-bold text-primary hover:underline whitespace-nowrap'
+						>
+							View
+						</Link>
+					</div>
+				)}
+
 				<div>
 					<h2 className='text-xl font-bold mb-4 text-text-main'>
 						Technical Specification
@@ -238,22 +273,36 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 				)}
 
 				<div className='flex flex-row gap-5'>
-					<Link
-						href={`/vehicles/${vehicle._id}/book`}
-						className='w-full py-4 bg-primary hover:bg-primary-hover text-white font-semibold text-lg rounded-xl shadow-lg shadow-primary/25 transition-all duration-300 hover:scale-[1.01] flex items-center justify-center active:scale-[0.98]'
-					>
-						Rent a car
-					</Link>
+					{isUnavailable ? (
+						<button
+							type='button'
+							disabled
+							aria-disabled='true'
+							className='w-full py-4 bg-ui-active text-text-muted border border-border-main font-semibold text-lg rounded-xl flex items-center justify-center cursor-not-allowed opacity-70'
+						>
+							{isDeleted ? 'Vehicle Removed' : 'Unavailable for Rental'}
+						</button>
+					) : (
+						<Link
+							href={`/vehicles/${vehicle._id}/book`}
+							className='w-full py-4 bg-primary hover:bg-primary-hover text-white font-semibold text-lg rounded-xl shadow-lg shadow-primary/25 transition-all duration-300 hover:scale-[1.01] flex items-center justify-center active:scale-[0.98]'
+						>
+							Rent a car
+						</Link>
+					)}
 					<button
 						type='button'
 						onClick={handleToggleSaved}
-						disabled={isLoadingSaved || isSaving}
+						disabled={isLoadingSaved || isSaving || isUnavailable}
+						aria-disabled={isUnavailable}
 						aria-label={isSaved ? 'Remove from saved' : 'Add to saved'}
 						aria-pressed={isSaved}
-						className={`aspect-square shrink-0 flex items-center justify-center rounded-xl border transition-all duration-300 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
-							isSaved
-								? 'bg-primary/15 border-primary/40 text-primary shadow-sm shadow-primary/20'
-								: 'bg-ui-hover hover:bg-ui-active border-border-main text-text-muted hover:text-primary'
+						className={`aspect-square shrink-0 flex items-center justify-center rounded-xl border transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
+							isUnavailable
+								? 'bg-ui-active border-border-main text-text-muted cursor-not-allowed'
+								: isSaved
+									? 'bg-primary/15 border-primary/40 text-primary shadow-sm shadow-primary/20 active:scale-95 cursor-pointer'
+									: 'bg-ui-hover hover:bg-ui-active border-border-main text-text-muted hover:text-primary active:scale-95 cursor-pointer'
 						}`}
 					>
 						<Heart
