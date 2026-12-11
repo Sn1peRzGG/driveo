@@ -61,7 +61,7 @@ const parseEuropeanDateParts = (
 
 export const formatDate = (
 	value?: string | Date | null,
-	emptyFallback: string = '—',
+	emptyFallback: string = '-',
 ): string => {
 	const date = parseDate(value)
 	return date ? utcDateFormatter.format(date) : emptyFallback
@@ -69,12 +69,12 @@ export const formatDate = (
 
 export const formatDateTime = (value?: string | Date | null): string => {
 	const date = parseDate(value)
-	return date ? dateTimeFormatter.format(date) : '—'
+	return date ? dateTimeFormatter.format(date) : '-'
 }
 
 export const formatDateTimeSeconds = (value?: string | Date | null): string => {
 	const date = parseDate(value)
-	return date ? dateTimeSecondsFormatter.format(date) : '—'
+	return date ? dateTimeSecondsFormatter.format(date) : '-'
 }
 
 export const formatCurrency = (value?: number | null): string =>

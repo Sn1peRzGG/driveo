@@ -66,7 +66,7 @@ export default function AdminOneWayFeesPage() {
 			header: 'Origin city',
 			accessor: fee => (
 				<span className='font-semibold text-text-main'>
-					{fee.originCity?.name ?? '—'}
+					{fee.originCity?.name ?? '-'}
 				</span>
 			),
 		},
@@ -74,7 +74,7 @@ export default function AdminOneWayFeesPage() {
 			header: 'Destination city',
 			accessor: fee => (
 				<span className='font-semibold text-text-main'>
-					{fee.destinationCity?.name ?? '—'}
+					{fee.destinationCity?.name ?? '-'}
 				</span>
 			),
 		},

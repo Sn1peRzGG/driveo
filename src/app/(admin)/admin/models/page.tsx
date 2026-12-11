@@ -60,7 +60,7 @@ export default function AdminModelsPage() {
 		{
 			header: 'Brand',
 			accessor: model => (
-				<span className='text-text-main'>{getBrandName(model) || '—'}</span>
+				<span className='text-text-main'>{getBrandName(model) || '-'}</span>
 			),
 		},
 		{

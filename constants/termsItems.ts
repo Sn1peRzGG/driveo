@@ -30,7 +30,7 @@ export const TERMS_SECTIONS = [
 		items: [
 			'Rental rates are calculated on a 24-hour daily cycle based on your selected pickup and return timestamps.',
 			'If your return city differs from your pickup city, an additional One-Way Relocation Fee will automatically be calculated and displayed in your booking quote before confirmation.',
-			'A refundable security deposit may be held at pickup to cover potential damage, traffic fines, or fuel discrepancies, and is released within 5–7 business days after safe vehicle inspection.',
+			'A refundable security deposit may be held at pickup to cover potential damage, traffic fines, or fuel discrepancies, and is released within 5-7 business days after safe vehicle inspection.',
 			'Renters are responsible for all tolls, parking fees, congestion charges, and traffic violations incurred during the active rental period.',
 		],
 	},

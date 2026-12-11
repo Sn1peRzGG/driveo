@@ -517,7 +517,7 @@ export default function BookVehiclePage() {
 						<div className='flex items-center justify-between'>
 							<span>Rental duration:</span>
 							<span className='font-bold text-text-main'>
-								{quote?.rentalDays ?? '—'}{' '}
+								{quote?.rentalDays ?? '-'}{' '}
 								{quote?.rentalDays === 1 ? 'day' : 'days'}
 							</span>
 						</div>

@@ -157,7 +157,7 @@ export default function AdminPromoCodesPage() {
 			header: 'Validity period',
 			accessor: promo => (
 				<div className='whitespace-nowrap text-sm text-text-main'>
-					{formatDate(promo.startDate)} – {formatDate(promo.endDate)}
+					{formatDate(promo.startDate)} - {formatDate(promo.endDate)}
 				</div>
 			),
 		},

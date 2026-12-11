@@ -227,7 +227,7 @@ export default function UserBookingsPage() {
 														size={14}
 														className='text-primary shrink-0'
 													/>
-													{startDateFormatted} — {endDateFormatted}
+													{startDateFormatted} - {endDateFormatted}
 												</div>
 
 												<div className='flex items-center justify-center gap-1.5 text-xs text-text-muted'>

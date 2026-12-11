@@ -439,7 +439,7 @@ export default function CheckoutPage() {
 							<div>
 								<p className='font-semibold text-text-main'>Rental Period</p>
 								<p className='text-xs'>
-									{formattedStart} – {formattedEnd}
+									{formattedStart} - {formattedEnd}
 								</p>
 							</div>
 						</div>

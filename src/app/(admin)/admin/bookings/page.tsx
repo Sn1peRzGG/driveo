@@ -163,7 +163,7 @@ export default function AdminBookingsPage() {
 			accessor: booking => (
 				<div className='whitespace-nowrap'>
 					<p className='text-text-main'>
-						{formatDate(booking.startDate)} –{' '}
+						{formatDate(booking.startDate)} -{' '}
 						{formatDate(getLastRentalDay(booking.endDate))}
 					</p>
 					<p className='text-xs text-text-subtle'>
@@ -176,12 +176,12 @@ export default function AdminBookingsPage() {
 			header: 'Route',
 			accessor: booking =>
 				booking.pickupCity?._id === booking.returnCity?._id ? (
-					<p className='text-text-main'>{booking.pickupCity?.name ?? '—'}</p>
+					<p className='text-text-main'>{booking.pickupCity?.name ?? '-'}</p>
 				) : (
 					<div>
-						<p className='text-text-main'>{booking.pickupCity?.name ?? '—'}</p>
+						<p className='text-text-main'>{booking.pickupCity?.name ?? '-'}</p>
 						<p className='text-xs text-text-subtle'>
-							to {booking.returnCity?.name ?? '—'}
+							to {booking.returnCity?.name ?? '-'}
 						</p>
 					</div>
 				),

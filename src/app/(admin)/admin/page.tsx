@@ -120,7 +120,7 @@ function ScheduleRow({
 				>
 					{describeOffset(daysFromToday)}
 				</p>
-				<p className='mt-0.5 text-xs text-text-subtle'>{city?.name ?? '—'}</p>
+				<p className='mt-0.5 text-xs text-text-subtle'>{city?.name ?? '-'}</p>
 			</div>
 		</li>
 	)
@@ -392,7 +392,7 @@ export default function AdminPage() {
 										</td>
 										<td className='whitespace-nowrap px-3 py-3.5'>
 											<p className='text-text-main'>
-												{formatDate(booking.startDate)} –{' '}
+												{formatDate(booking.startDate)} -{' '}
 												{formatDate(getLastRentalDay(booking.endDate))}
 											</p>
 											<p className='text-xs text-text-subtle'>

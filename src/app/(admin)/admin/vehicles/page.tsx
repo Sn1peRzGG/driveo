@@ -140,13 +140,13 @@ export default function AdminVehiclesPage() {
 		{
 			header: 'Category',
 			accessor: vehicle => (
-				<span className='text-text-main'>{vehicle.category?.name ?? '—'}</span>
+				<span className='text-text-main'>{vehicle.category?.name ?? '-'}</span>
 			),
 		},
 		{
 			header: 'City',
 			accessor: vehicle => (
-				<span className='text-text-main'>{vehicle.city?.name ?? '—'}</span>
+				<span className='text-text-main'>{vehicle.city?.name ?? '-'}</span>
 			),
 		},
 		{

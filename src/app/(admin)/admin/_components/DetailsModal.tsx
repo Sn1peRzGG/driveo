@@ -45,7 +45,7 @@ export default function DetailsModal({
 							{item.label}
 						</dt>
 						<dd className='mt-1 text-sm text-text-main wrap-break-words'>
-							{item.value === '' || item.value == null ? '—' : item.value}
+							{item.value === '' || item.value == null ? '-' : item.value}
 						</dd>
 					</div>
 				))}

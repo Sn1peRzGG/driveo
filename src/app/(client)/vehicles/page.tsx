@@ -154,7 +154,7 @@ export default function VehiclesPage() {
 								<span className='font-semibold text-primary'>
 									{categoryName}
 								</span>{' '}
-								–{' '}
+								-{' '}
 							</>
 						) : null}
 						Found {meta?.total || vehicles.length} items

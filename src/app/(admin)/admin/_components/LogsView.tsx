@@ -172,7 +172,7 @@ const COPY: Record<
 	},
 }
 
-const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '—')
+const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '-')
 
 const jsonBlock = (value: unknown) => (
 	<pre className='max-h-64 overflow-auto rounded-xl border border-border-main bg-main-bg p-3 text-xs text-text-main whitespace-pre-wrap wrap-break-words'>
@@ -206,7 +206,7 @@ const buildAdminDetails = (log: AdminLog): DetailItem[] => [
 	{ label: 'Log ID', value: log._id, wide: true },
 	{ label: 'Time', value: formatDateTimeSeconds(log.createdAt) },
 	{ label: 'Result', value: <ResultBadge success={log.success} /> },
-	{ label: 'Staff member', value: log.actorName || '—' },
+	{ label: 'Staff member', value: log.actorName || '-' },
 	{ label: 'Email', value: log.actorEmail },
 	{ label: 'Role', value: <RoleBadge role={log.actorRole as UserRole} /> },
 	{ label: 'Actor ID', value: log.actorId },
@@ -285,7 +285,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 				return entry.event ? (
 					<EventBadge event={entry.event} />
 				) : (
-					<span className='text-text-subtle'>—</span>
+					<span className='text-text-subtle'>-</span>
 				)
 			},
 		},
@@ -339,7 +339,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 			header: 'IP',
 			accessor: log => (
 				<span className='font-mono text-xs text-text-muted'>
-					{(log as GlobalLog).ip ?? '—'}
+					{(log as GlobalLog).ip ?? '-'}
 				</span>
 			),
 		},
@@ -404,7 +404,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 			header: 'IP',
 			accessor: log => (
 				<span className='font-mono text-xs text-text-muted'>
-					{(log as AdminLog).ip ?? '—'}
+					{(log as AdminLog).ip ?? '-'}
 				</span>
 			),
 		},

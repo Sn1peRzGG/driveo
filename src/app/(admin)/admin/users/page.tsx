@@ -116,7 +116,7 @@ export default function AdminUsersPage() {
 		{
 			header: 'City',
 			accessor: user => (
-				<span className='text-text-main'>{user.city || '—'}</span>
+				<span className='text-text-main'>{user.city || '-'}</span>
 			),
 		},
 		{ header: 'Role', accessor: user => <RoleBadge role={user.role} /> },
