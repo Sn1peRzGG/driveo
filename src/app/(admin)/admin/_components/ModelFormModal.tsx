@@ -6,7 +6,7 @@ import DropdownInput, {
 import type { ModelFormValues } from '@/src/hooks/admin/useAdminModels'
 import { getModelBrandId, type AdminModel } from '@/src/types/adminCatalog'
 import { Layers } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import AdminButton from '../_components/AdminButton'
 import AdminField, { adminInputClass } from '../_components/AdminField'
 import AdminModal from '../_components/AdminModal'
@@ -46,7 +46,7 @@ export default function ModelFormModal({
 		!model || trimmed !== model.name || brand !== getModelBrandId(model)
 	const isValid = trimmed.length >= 2 && !!brand && isChanged
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
 		onSubmit({ name: trimmed, brand })

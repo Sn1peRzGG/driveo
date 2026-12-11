@@ -107,7 +107,7 @@ export default function UpdateModal({
 		reader.readAsDataURL(file)
 	}
 
-	const handleSubmit = (e: React.FormEvent) => {
+	const handleSubmit = (e: React.SubmitEvent) => {
 		e.preventDefault()
 
 		const dateErr = validateBirthDate(birthDate, 18)

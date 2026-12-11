@@ -161,7 +161,7 @@ export default function SignupPage() {
 		return { isValid, newErrors }
 	}
 
-	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+	const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault()
 
 		const { isValid, newErrors } = validate()

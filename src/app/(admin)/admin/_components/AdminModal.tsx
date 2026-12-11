@@ -1,6 +1,6 @@
 'use client'
 
-import type { FormEvent, ReactNode } from 'react'
+import type { SubmitEvent, ReactNode } from 'react'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -18,7 +18,7 @@ interface AdminModalProps {
 	size?: keyof typeof SIZE_STYLES
 	isLoading?: boolean
 	footer?: ReactNode
-	onSubmit?: (event: FormEvent<HTMLFormElement>) => void
+	onSubmit?: (event: SubmitEvent<HTMLFormElement>) => void
 	children: ReactNode
 }
 

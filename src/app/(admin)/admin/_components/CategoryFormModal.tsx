@@ -1,15 +1,15 @@
 'use client'
 
-import AdminButton from './AdminButton'
-import AdminField, { adminInputClass } from './AdminField'
-import AdminModal from './AdminModal'
-import ImageUploader from './ImageUploader'
 import type {
 	AdminCategory,
 	CategoryFormValues,
 } from '@/src/hooks/admin/useAdminCategories'
 import { FolderTree } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
+import AdminButton from './AdminButton'
+import AdminField, { adminInputClass } from './AdminField'
+import AdminModal from './AdminModal'
+import ImageUploader from './ImageUploader'
 
 interface CategoryFormModalProps {
 	isOpen: boolean
@@ -39,7 +39,7 @@ export default function CategoryFormModal({
 
 	const isValid = !!name.trim() && (!!existingImage || newImages.length > 0)
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
 		onSubmit({ name: name.trim(), imageFile: newImages[0] ?? null })

@@ -26,7 +26,7 @@ import {
 	X,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ChangeEvent, FormEvent, useState } from 'react'
+import { ChangeEvent, SubmitEvent, useState } from 'react'
 
 export default function CheckoutPage() {
 	const searchParams = useSearchParams()
@@ -141,7 +141,7 @@ export default function CheckoutPage() {
 		await applyPromoCode(undefined)
 	}
 
-	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault()
 
 		const nextErrors: typeof errors = {}

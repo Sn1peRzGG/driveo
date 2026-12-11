@@ -12,7 +12,7 @@ import {
 	type VehicleLookups,
 } from '@/src/hooks/admin/useAdminVehicles'
 import { Car } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import AdminButton from './AdminButton'
 import AdminField, { adminInputClass } from './AdminField'
 import AdminModal from './AdminModal'
@@ -105,7 +105,7 @@ export default function VehicleFormModal({
 		!!form.type.trim() &&
 		imageCount > 0
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
 

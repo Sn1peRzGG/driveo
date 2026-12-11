@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
 
 	const [loading, setLoading] = useState(false)
 
-	const handleSendCode = async (e: React.FormEvent) => {
+	const handleSendCode = async (e: React.SubmitEvent) => {
 		e.preventDefault()
 
 		if (!email || !EMAIL_REGEX.test(email)) {
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
 		}
 	}
 
-	const handleResetPassword = async (e: React.FormEvent) => {
+	const handleResetPassword = async (e: React.SubmitEvent) => {
 		e.preventDefault()
 
 		let isValid = true

@@ -1,11 +1,11 @@
 'use client'
 
+import type { AdminBrand } from '@/src/types/adminCatalog'
+import { Bookmark } from 'lucide-react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import AdminButton from '../_components/AdminButton'
 import AdminField, { adminInputClass } from '../_components/AdminField'
 import AdminModal from '../_components/AdminModal'
-import type { AdminBrand } from '@/src/types/adminCatalog'
-import { Bookmark } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
 
 interface BrandFormModalProps {
 	isOpen: boolean
@@ -31,7 +31,7 @@ export default function BrandFormModal({
 	const trimmed = name.trim()
 	const isValid = trimmed.length >= 2 && trimmed !== brand?.name
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
 		onSubmit(trimmed)
