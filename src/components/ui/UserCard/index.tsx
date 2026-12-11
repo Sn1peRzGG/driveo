@@ -6,7 +6,6 @@ import { useLogout } from '@/src/hooks/useLogout'
 import { useUpdateUser } from '@/src/hooks/useUpdateUser'
 import { BASE_URL } from '@/src/lib/api'
 import { User } from '@/src/types/user'
-import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import {
 	Calendar,
 	CalendarCheck,
@@ -25,6 +24,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import ConfirmModal from '../ConfirmModal'
 import UpdateModal from '../UpdateModal'
+import { formatDate } from '@/src/lib/format'
 
 export default function UserCard({ user }: { user: User }) {
 	const { logout } = useLogout()
@@ -194,9 +194,7 @@ export default function UserCard({ user }: { user: User }) {
 								/>
 								<div className='min-w-0 flex items-center gap-1.5'>
 									<span className='truncate font-medium shrink-0'>
-										{user.birthDate
-											? formatDateToEuropean(user.birthDate)
-											: 'N/A'}
+										{user.birthDate ? formatDate(user.birthDate) : 'N/A'}
 									</span>
 								</div>
 							</div>

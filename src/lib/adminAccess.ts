@@ -15,7 +15,7 @@ const rolesFrom = (minRole: UserRole) =>
 
 export const STAFF_ROLES: UserRole[] = rolesFrom('ADMIN')
 export const BACK_OFFICE_ROLES: UserRole[] = rolesFrom('ADMIN')
-const FLEET_ROLES: UserRole[] = rolesFrom('FLEET_ADMIN')
+export const FLEET_ROLES: UserRole[] = rolesFrom('FLEET_ADMIN')
 export const SYSTEM_ROLES: UserRole[] = rolesFrom('SYSADMIN')
 
 const SYSADMIN_ASSIGNABLE: UserRole[] = ['USER', 'ADMIN', 'FLEET_ADMIN']

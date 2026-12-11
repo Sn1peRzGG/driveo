@@ -42,6 +42,18 @@ function parseBirthDate(value: string): Date | null {
 	return date
 }
 
+function normalizePhone(raw: string): string {
+	const cleaned = raw.trim().replace(/[^\d+]/g, '')
+	if (!cleaned) return ''
+
+	if (cleaned.startsWith('+')) {
+		return '+' + cleaned.slice(1).replace(/\D/g, '')
+	}
+
+	const digitsOnly = cleaned.replace(/\D/g, '').replace(/^0+/, '')
+	return digitsOnly ? `+${digitsOnly}` : ''
+}
+
 export default function SignupPage() {
 	const [formData, setFormData] = useState({
 		email: '',
@@ -144,7 +156,9 @@ export default function SignupPage() {
 			}
 		}
 
-		if (!formData.phoneNumber || !PHONE_REGEX.test(formData.phoneNumber)) {
+		const normalizedPhone = normalizePhone(formData.phoneNumber)
+
+		if (!normalizedPhone || !PHONE_REGEX.test(normalizedPhone)) {
 			newErrors.phoneNumber = 'Invalid phone number'
 			isValid = false
 		}
@@ -190,7 +204,7 @@ export default function SignupPage() {
 			firstName: formData.firstName.trim(),
 			lastName: formData.lastName.trim(),
 			birthDate: parsedBirthDate ? parsedBirthDate.toISOString() : '',
-			phoneNumber: formData.phoneNumber.trim(),
+			phoneNumber: normalizePhone(formData.phoneNumber),
 		}
 
 		try {

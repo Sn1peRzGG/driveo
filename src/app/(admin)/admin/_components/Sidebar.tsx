@@ -2,7 +2,7 @@
 
 import {
 	BACK_OFFICE_ROLES,
-	STAFF_ROLES,
+	FLEET_ROLES,
 	SYSTEM_ROLES,
 	hasRole,
 } from '@/src/lib/adminAccess'
@@ -55,7 +55,7 @@ const MENU_GROUPS: MenuGroup[] = [
 	},
 	{
 		title: 'Fleet & Catalog',
-		roles: STAFF_ROLES,
+		roles: FLEET_ROLES,
 		items: [
 			{ name: 'Brands', href: '/admin/brands', icon: Bookmark },
 			{ name: 'Models', href: '/admin/models', icon: Layers },

@@ -2,10 +2,10 @@
 
 import { BASE_URL } from '@/src/lib/api'
 import {
-	formatDateToEuropean,
+	formatDate,
 	parseEuropeanToISO,
 	validateBirthDate,
-} from '@/src/utils/dateFormat'
+} from '@/src/lib/format'
 import { Folder, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -65,9 +65,7 @@ export default function UpdateModal({
 			setLastName(initialData.lastName)
 			setEmail(initialData.email)
 			setBirthDate(
-				initialData.birthDate
-					? formatDateToEuropean(initialData.birthDate)
-					: '',
+				initialData.birthDate ? formatDate(initialData.birthDate) : '',
 			)
 			setBirthDateError('')
 			setPhoneNumber(initialData.phoneNumber)

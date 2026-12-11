@@ -13,7 +13,7 @@ import {
 	getVehicleName,
 	useAdminVehicles,
 } from '@/src/hooks/admin/useAdminVehicles'
-import { formatDateToEuropean } from '@/src/utils/dateFormat'
+import { formatDate } from '@/src/lib/format'
 import { Eye, Infinity, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ToggleBadge } from '../_components/AdminBadges'
@@ -32,8 +32,6 @@ const STATUS_OPTIONS = [
 	{ label: 'Active', value: 'active' },
 	{ label: 'Inactive / Expired', value: 'inactive' },
 ]
-
-const formatDate = (dateStr: string) => formatDateToEuropean(dateStr)
 
 const getPromoStatus = (promo: AdminPromoCode) => {
 	const now = Date.now()

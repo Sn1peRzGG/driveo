@@ -3,6 +3,7 @@
 import Loading from '@/src/app/loading'
 import { FormInput } from '@/src/components/ui/formFields'
 import api from '@/src/lib/api'
+import { formatDate } from '@/src/lib/format'
 import {
 	formatCardNumber,
 	formatExpiryDate,
@@ -11,7 +12,6 @@ import {
 	isValidExpiry,
 	isValidLuhn,
 } from '@/src/utils/card'
-import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
 	AlertCircle,
@@ -231,8 +231,8 @@ export default function CheckoutPage() {
 	const returnName =
 		typeof booking.returnCity === 'object' ? booking.returnCity?.name : ''
 
-	const formattedStart = formatDateToEuropean(booking.startDate)
-	const formattedEnd = formatDateToEuropean(booking.endDate)
+	const formattedStart = formatDate(booking.startDate)
+	const formattedEnd = formatDate(booking.endDate)
 
 	const appliedPromoCode =
 		typeof booking.promoCode === 'object'

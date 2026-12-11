@@ -3,34 +3,134 @@
 import { ROLE_CONFIG } from '@/constants/roleConfig'
 import Loading from '@/src/app/loading'
 import BookingStatusBadge from '@/src/components/ui/BookingStatusBadge'
-import { useAdminBookings } from '@/src/hooks/admin/useAdminBookings'
+import {
+	getBookingCustomerName,
+	getBookingVehicleName,
+	useAdminBookings,
+} from '@/src/hooks/admin/useAdminBookings'
 import { useAdminCategories } from '@/src/hooks/admin/useAdminCategories'
+import { useAdminContacts } from '@/src/hooks/admin/useAdminContacts'
 import { useAdminUsers } from '@/src/hooks/admin/useAdminUsers'
 import { useAdminVehicles } from '@/src/hooks/admin/useAdminVehicles'
-import { BASE_URL } from '@/src/lib/api'
+import { useUser } from '@/src/hooks/useUser'
+import {
+	buildDashboardStats,
+	timeAgo,
+	type ScheduleItem,
+} from '@/src/lib/dashboardStats'
+import {
+	formatCurrency,
+	formatDate,
+	getLastRentalDay,
+	getRentalDays,
+} from '@/src/lib/format'
 import type { BookingStatus } from '@/src/types/booking'
 import type { UserRole } from '@/src/types/user'
 import {
 	ArrowUpRight,
+	CalendarCheck,
 	CalendarClock,
 	Car,
-	ChevronLeft,
-	ChevronRight,
 	DollarSign,
-	Layers,
-	Phone,
+	Mail,
+	PackageCheck,
+	PackageOpen,
 	Sparkles,
+	TriangleAlert,
 	Users,
 } from 'lucide-react'
-import Image from 'next/image'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import DashboardCard from './_components/DashboardCard'
+import FilterTabs from './_components/FilterTabs'
+import KpiCard, { TrendBadge } from './_components/KpiCard'
+import RevenueChart from './_components/RevenueChart'
+import StatusDonut from './_components/StatusDonut'
+import UserAvatar from './_components/UserAvatar'
 
-const CATEGORIES_PER_PAGE = 6
+type RevenueRange = '7' | '30' | '90'
+type ScheduleTab = 'pickups' | 'returns'
+
+const MONTHS = [
+	'Jan',
+	'Feb',
+	'Mar',
+	'Apr',
+	'May',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dec',
+]
+
+const REVENUE_TABS: { value: RevenueRange; label: string }[] = [
+	{ value: '7', label: '7D' },
+	{ value: '30', label: '30D' },
+	{ value: '90', label: '90D' },
+]
+
+const getGreeting = () => {
+	const hour = new Date().getHours()
+	if (hour < 12) return 'Good morning'
+	if (hour < 18) return 'Good afternoon'
+	return 'Good evening'
+}
+
+const describeOffset = (days: number) => {
+	if (days === 0) return 'Today'
+	if (days === 1) return 'Tomorrow'
+	if (days > 1) return `In ${days} days`
+	return `${Math.abs(days)} d overdue`
+}
+
+function ScheduleRow({
+	item,
+	kind,
+}: {
+	item: ScheduleItem
+	kind: ScheduleTab
+}) {
+	const { booking, dateKey, daysFromToday } = item
+	const city = kind === 'pickups' ? booking.pickupCity : booking.returnCity
+
+	return (
+		<li className='flex items-center gap-3.5 px-5 py-3 transition-colors hover:bg-ui-hover/50 sm:px-6'>
+			<div className='flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-border-main bg-main-bg'>
+				<span className='font-mono text-base font-bold leading-none text-text-main'>
+					{dateKey.slice(8, 10)}
+				</span>
+				<span className='mt-1 text-[10px] font-semibold uppercase leading-none text-text-muted'>
+					{MONTHS[Number(dateKey.slice(5, 7)) - 1]}
+				</span>
+			</div>
+			<div className='min-w-0 flex-1'>
+				<p className='truncate text-sm font-semibold text-text-main'>
+					{getBookingCustomerName(booking)}
+				</p>
+				<p className='truncate text-xs text-text-muted'>
+					{getBookingVehicleName(booking)}
+				</p>
+			</div>
+			<div className='shrink-0 text-right'>
+				<p
+					className={`text-xs font-bold ${daysFromToday < 0 ? 'text-red-500' : daysFromToday === 0 ? 'text-primary' : 'text-text-main'}`}
+				>
+					{describeOffset(daysFromToday)}
+				</p>
+				<p className='mt-0.5 text-xs text-text-subtle'>{city?.name ?? '—'}</p>
+			</div>
+		</li>
+	)
+}
 
 export default function AdminPage() {
-	const [categoryPage, setCategoryPage] = useState(0)
+	const [revenueRange, setRevenueRange] = useState<RevenueRange>('30')
+	const [scheduleTab, setScheduleTab] = useState<ScheduleTab>('pickups')
 
+	const { data: currentUser } = useUser()
 	const { allBookings: bookings, isLoading: bookingsLoading } =
 		useAdminBookings()
 	const { allVehicles: vehicles, isLoading: vehiclesLoading } =
@@ -38,254 +138,269 @@ export default function AdminPage() {
 	const { allCategories: categories, isLoading: categoriesLoading } =
 		useAdminCategories()
 	const { allUsers: users, isLoading: usersLoading } = useAdminUsers()
+	const { allContacts: contacts } = useAdminContacts()
+
+	const stats = useMemo(
+		() =>
+			buildDashboardStats({
+				bookings,
+				users,
+				vehicles,
+				categories,
+				revenueDays: Number(revenueRange),
+			}),
+		[bookings, users, vehicles, categories, revenueRange],
+	)
 
 	if (bookingsLoading || vehiclesLoading || categoriesLoading || usersLoading) {
 		return <Loading />
 	}
 
-	const totalRevenue =
-		bookings?.reduce(
-			(sum: number, booking: any) => sum + (booking.totalPrice || 0),
-			0,
-		) || 0
+	const recentBookings = [...bookings]
+		.sort(
+			(a, b) =>
+				new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+		)
+		.slice(0, 5)
+	const recentUsers = users.slice(0, 5)
+	const latestMessages = contacts.slice(0, 4)
 
-	const pendingBookings =
-		bookings?.filter((b: any) => b.status === 'PENDING').length || 0
+	const { fleet } = stats
+	const utilization =
+		fleet.available > 0 ? Math.round((fleet.onRoad / fleet.available) * 100) : 0
+	const idle = fleet.available - fleet.onRoad
+	const schedule = scheduleTab === 'pickups' ? stats.pickups : stats.returns
 
-	const totalVehicles = vehicles?.length || 0
-	const totalUsers = users?.length || 0
+	const toPercent = (value: number) =>
+		fleet.total > 0 ? (value / fleet.total) * 100 : 0
 
-	const recentBookings = bookings
-		? [...bookings]
-				.sort(
-					(a: any, b: any) =>
-						new Date(b.createdAt || 0).getTime() -
-						new Date(a.createdAt || 0).getTime(),
-				)
-				.slice(0, 5)
-		: []
+	const today = new Intl.DateTimeFormat('en-GB', {
+		weekday: 'long',
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+	}).format(new Date())
 
-	const categoriesWithCounts =
-		categories?.map((cat: any) => {
-			const count =
-				vehicles?.filter((v: any) => {
-					const catId =
-						typeof v.category === 'object' ? v.category?._id : v.category
-					return catId === cat._id
-				}).length || 0
-			return { ...cat, count }
-		}) || []
-
-	const totalCategoryPages = Math.max(
-		1,
-		Math.ceil(categoriesWithCounts.length / CATEGORIES_PER_PAGE),
-	)
-	const safeCategoryPage = Math.min(categoryPage, totalCategoryPages - 1)
-	const visibleCategories = categoriesWithCounts.slice(
-		safeCategoryPage * CATEGORIES_PER_PAGE,
-		safeCategoryPage * CATEGORIES_PER_PAGE + CATEGORIES_PER_PAGE,
-	)
-
-	const recentUsers = users
-		? [...users]
-				.sort(
-					(a: any, b: any) =>
-						new Date(b.createdAt || 0).getTime() -
-						new Date(a.createdAt || 0).getTime(),
-				)
-				.slice(0, 5)
-		: []
-
-	const latestVehicles = vehicles
-		? [...vehicles]
-				.sort(
-					(a: any, b: any) =>
-						new Date(b.createdAt || 0).getTime() -
-						new Date(a.createdAt || 0).getTime(),
-				)
-				.slice(0, 5)
-		: []
-
-	const kpiCards = [
+	const heroChips = [
 		{
-			label: 'Total Revenue',
-			value: `$${totalRevenue.toLocaleString('en-US', {
-				minimumFractionDigits: 2,
-				maximumFractionDigits: 2,
-			})}`,
-			subtext: `${bookings?.length || 0} total bookings`,
-			icon: DollarSign,
-			iconBg: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-			accentBorder: 'hover:border-emerald-500/40',
-			highlight: false,
+			icon: PackageOpen,
+			value: stats.pickupsToday,
+			label: 'confirmed pickups today',
 		},
 		{
-			label: 'Pending Bookings',
-			value: pendingBookings,
-			subtext: pendingBookings > 0 ? 'Requires action' : 'All caught up',
+			icon: PackageCheck,
+			value: stats.returnsToday + stats.overdueReturns,
+			label:
+				stats.overdueReturns > 0
+					? 'active returns due or overdue'
+					: 'active returns due today',
+		},
+		{
 			icon: CalendarClock,
-			iconBg:
-				pendingBookings > 0
-					? 'bg-accent/15 text-accent border-accent/30'
-					: 'bg-primary/10 text-primary border-primary/20',
-			accentBorder:
-				pendingBookings > 0
-					? 'border-accent/40 bg-accent/[0.03] hover:border-accent/70'
-					: 'hover:border-primary/40',
-			highlight: pendingBookings > 0,
-		},
-		{
-			label: 'Fleet Vehicles',
-			value: totalVehicles,
-			subtext: `Across ${categories?.length || 0} categories`,
-			icon: Car,
-			iconBg: 'bg-primary/10 text-primary border-primary/20',
-			accentBorder: 'hover:border-primary/40',
-			highlight: false,
-		},
-		{
-			label: 'Registered Users',
-			value: totalUsers,
-			subtext: 'Active platform accounts',
-			icon: Users,
-			iconBg: 'bg-sky-500/10 text-sky-500 border-sky-500/20',
-			accentBorder: 'hover:border-sky-500/40',
-			highlight: false,
+			value: stats.pending,
+			label: 'pending confirmation',
 		},
 	]
 
 	return (
-		<div className='min-h-screen bg-main-bg p-4 sm:p-6 lg:p-8 space-y-6 lg:space-y-8 antialiased'>
-			<div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-border-main/60'>
-				<div>
-					<div className='inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mb-2'>
-						<Sparkles className='w-3.5 h-3.5' />
-						<span>Fleet Command Center</span>
-					</div>
-					<h1 className='text-2xl sm:text-3xl font-bold text-text-main tracking-tight'>
-						Dashboard Overview
-					</h1>
-					<p className='text-text-muted text-xs sm:text-sm mt-1'>
-						Real-time metrics across bookings, vehicles, categories, and users.
-					</p>
-				</div>
+		<div className='min-h-screen space-y-6 bg-main-bg p-4 antialiased sm:p-6 lg:space-y-8 lg:p-8'>
+			<section className='relative overflow-hidden rounded-3xl border border-border-main bg-card-bg p-6 sm:p-8'>
+				<div className='pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl' />
+				<div className='pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-accent/10 blur-3xl' />
 
-				<div className='flex flex-wrap items-center gap-2.5'>
-					<Link
-						href='/admin/bookings'
-						className='inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-card-bg border border-border-main text-text-main hover:bg-ui-hover hover:border-border-strong/40 transition-all shadow-xs'
-					>
-						<span>Manage Bookings</span>
-						<ArrowUpRight className='w-3.5 h-3.5 text-text-muted' />
-					</Link>
-					<Link
-						href='/admin/vehicles'
-						className='inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary-hover text-white transition-all shadow-sm shadow-primary/20'
-					>
-						<span>Fleet Inventory</span>
-						<ArrowUpRight className='w-3.5 h-3.5' />
-					</Link>
-				</div>
-			</div>
+				<div className='relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between'>
+					<div>
+						<div className='mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary'>
+							<Sparkles className='h-3.5 w-3.5' />
+							<span>Fleet Command Center</span>
+						</div>
+						<h1 className='text-2xl font-bold tracking-tight text-text-main sm:text-3xl'>
+							{getGreeting()}
+							{currentUser?.firstName ? `, ${currentUser.firstName}` : ''}
+						</h1>
+						<p className='mt-1 text-sm text-text-muted'>{today}</p>
 
-			<div className='grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5'>
-				{kpiCards.map(card => {
-					const Icon = card.icon
-					return (
-						<div
-							key={card.label}
-							className={`group relative overflow-hidden bg-card-bg p-5 sm:p-6 rounded-2xl border border-border-main shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.accentBorder}`}
-						>
-							<div className='flex items-start justify-between gap-4'>
-								<div className='min-w-0'>
-									<p className='text-xs font-semibold text-text-muted uppercase tracking-wider truncate'>
-										{card.label}
-									</p>
-									<p
-										className={`text-2xl sm:text-3xl font-bold mt-2 font-mono tracking-tight truncate ${
-											card.highlight ? 'text-accent' : 'text-text-main'
-										}`}
+						<div className='mt-5 flex flex-wrap gap-2.5'>
+							{heroChips.map(chip => {
+								const Icon = chip.icon
+								return (
+									<div
+										key={chip.label}
+										className='inline-flex items-center gap-2.5 rounded-xl border border-border-main bg-main-bg/70 px-3.5 py-2 backdrop-blur'
 									>
-										{card.value}
-									</p>
-								</div>
-								<div
-									className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${card.iconBg}`}
-								>
-									<Icon className='w-5 h-5' />
-								</div>
-							</div>
-							<div className='mt-4 pt-3 border-t border-border-main/50 flex items-center justify-between text-xs'>
-								<span
-									className={
-										card.highlight
-											? 'font-semibold text-accent'
-											: 'text-text-muted'
-									}
-								>
-									{card.subtext}
-								</span>
-								{card.highlight && (
-									<span className='relative flex h-2 w-2'>
-										<span className='animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75' />
-										<span className='relative inline-flex rounded-full h-2 w-2 bg-accent' />
-									</span>
-								)}
-							</div>
+										<Icon className='h-4 w-4 text-primary' />
+										<span className='font-mono text-sm font-bold text-text-main'>
+											{chip.value}
+										</span>
+										<span className='text-xs text-text-muted'>
+											{chip.label}
+										</span>
+									</div>
+								)
+							})}
 						</div>
-					)
-				})}
-			</div>
+					</div>
 
-			<div className='grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch'>
-				<div className='xl:col-span-7 bg-card-bg rounded-2xl border border-border-main shadow-xs flex flex-col overflow-hidden'>
-					<div className='p-5 sm:px-6 border-b border-border-main flex items-center justify-between gap-4'>
-						<div>
-							<h2 className='text-base font-bold text-text-main'>
-								Recent Bookings
-							</h2>
-							<p className='text-xs text-text-muted mt-0.5'>
-								Latest 5 reservation requests
-							</p>
-						</div>
+					<div className='flex flex-wrap items-center gap-2.5'>
 						<Link
 							href='/admin/bookings'
-							className='text-xs font-semibold text-primary hover:text-primary-hover inline-flex items-center gap-1 transition-colors shrink-0'
+							className='inline-flex items-center gap-1.5 rounded-xl border border-border-main bg-card-bg px-4 py-2.5 text-xs font-semibold text-text-main shadow-xs transition-all hover:border-border-strong/40 hover:bg-ui-hover'
 						>
-							<span>View all</span>
-							<ArrowUpRight className='w-3.5 h-3.5' />
+							Manage bookings
+							<ArrowUpRight className='h-3.5 w-3.5 text-text-muted' />
+						</Link>
+						<Link
+							href='/admin/vehicles'
+							className='inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-primary/20 transition-all hover:bg-primary-hover'
+						>
+							Fleet inventory
+							<ArrowUpRight className='h-3.5 w-3.5' />
 						</Link>
 					</div>
+				</div>
+			</section>
 
-					<div className='hidden sm:block overflow-x-auto flex-1'>
-						<table className='w-full text-left border-collapse align-middle'>
+			{stats.pending > 0 && (
+				<Link
+					href='/admin/bookings?status=PENDING'
+					className='group flex items-center gap-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-3.5 transition-colors hover:bg-amber-500/15'
+				>
+					<TriangleAlert className='h-5 w-5 shrink-0 text-amber-500' />
+					<p className='flex-1 text-sm font-semibold text-text-main'>
+						{stats.pending}{' '}
+						{stats.pending === 1
+							? 'pending booking is'
+							: 'pending bookings are'}{' '}
+						awaiting approval
+					</p>
+					<span className='inline-flex items-center gap-1 text-xs font-bold text-amber-500'>
+						Review pending
+						<ArrowUpRight className='h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5' />
+					</span>
+				</Link>
+			)}
+
+			<div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:gap-5'>
+				<KpiCard
+					label='Booked revenue'
+					value={formatCurrency(stats.revenueMonth.total)}
+					icon={DollarSign}
+					tone='emerald'
+					subtext='Last 30 days · confirmed, active & completed'
+					trend={stats.revenueMonth.trend}
+					spark={stats.revenueMonth.series.map(point => point.value)}
+				/>
+				<KpiCard
+					label='New bookings'
+					value={stats.bookingsMonth.total}
+					icon={CalendarCheck}
+					tone='primary'
+					subtext={`Last 30 days · ${bookings.length} all-time (all statuses)`}
+					trend={stats.bookingsMonth.trend}
+					spark={stats.bookingsMonth.series.map(point => point.value)}
+				/>
+				<KpiCard
+					label='Active rentals'
+					value={stats.activeRentals}
+					icon={Car}
+					tone='violet'
+					subtext={`Currently active · ${utilization}% of available fleet`}
+				/>
+				<KpiCard
+					label='New users'
+					value={stats.usersMonth.total}
+					icon={Users}
+					tone='sky'
+					subtext={`Last 30 days · ${users.length} total accounts`}
+					trend={stats.usersMonth.trend}
+					spark={stats.usersMonth.series.map(point => point.value)}
+				/>
+			</div>
+
+			<div className='grid grid-cols-1 items-stretch gap-6 xl:grid-cols-12'>
+				<DashboardCard
+					title='Revenue'
+					subtitle='Confirmed, active, and completed bookings by creation date'
+					className='xl:col-span-8'
+					action={
+						<FilterTabs
+							tabs={REVENUE_TABS}
+							active={revenueRange}
+							onChange={setRevenueRange}
+						/>
+					}
+				>
+					<div className='flex flex-wrap items-baseline gap-3 px-5 pt-5 sm:px-6'>
+						<p className='font-mono text-3xl font-bold tracking-tight text-text-main'>
+							{formatCurrency(stats.revenue.total)}
+						</p>
+						<TrendBadge trend={stats.revenue.trend} />
+						<span className='text-xs text-text-muted'>
+							vs previous {revenueRange} days
+						</span>
+					</div>
+					<RevenueChart
+						series={stats.revenue.series}
+						formatValue={formatCurrency}
+					/>
+				</DashboardCard>
+
+				<DashboardCard
+					title='Bookings by status'
+					subtitle='All-time breakdown across all statuses'
+					href='/admin/bookings'
+					className='xl:col-span-4'
+				>
+					<StatusDonut counts={stats.statusCounts} />
+				</DashboardCard>
+			</div>
+
+			<div className='grid grid-cols-1 items-stretch gap-6 xl:grid-cols-12'>
+				<DashboardCard
+					title='Recent bookings'
+					subtitle='Latest 5 bookings created (all statuses)'
+					href='/admin/bookings'
+					className='xl:col-span-7'
+				>
+					<div className='overflow-x-auto'>
+						<table className='w-full border-collapse text-left'>
 							<thead>
-								<tr className='bg-main-bg/70 text-text-muted text-[11px] font-semibold uppercase tracking-wider border-b border-border-main'>
-									<th className='py-3.5 pl-6 pr-3'>Booking ID</th>
-									<th className='py-3.5 px-3'>Contact</th>
-									<th className='py-3.5 px-3'>Amount</th>
-									<th className='py-3.5 pl-3 pr-6 text-right'>Status</th>
+								<tr className='border-b border-border-main bg-main-bg/70 text-[11px] font-semibold uppercase tracking-wider text-text-muted'>
+									<th className='py-3 pl-6 pr-3'>Customer</th>
+									<th className='px-3 py-3'>Vehicle</th>
+									<th className='px-3 py-3'>Period</th>
+									<th className='px-3 py-3'>Amount</th>
+									<th className='py-3 pl-3 pr-6 text-right'>Status</th>
 								</tr>
 							</thead>
 							<tbody className='divide-y divide-border-main/50 text-sm'>
-								{recentBookings.map((booking: any) => (
+								{recentBookings.map(booking => (
 									<tr
 										key={booking._id}
-										className='hover:bg-ui-hover/60 transition-colors h-15'
+										className='transition-colors hover:bg-ui-hover/60'
 									>
-										<td className='py-3.5 pl-6 pr-3 font-mono text-xs font-semibold text-text-main'>
-											<span className='px-2 py-1 rounded-md bg-main-bg border border-border-main'>
+										<td className='py-3.5 pl-6 pr-3'>
+											<p className='font-semibold text-text-main'>
+												{getBookingCustomerName(booking)}
+											</p>
+											<p className='font-mono text-[11px] text-text-subtle'>
 												#{booking._id.slice(-8).toUpperCase()}
-											</span>
+											</p>
 										</td>
-										<td className='py-3.5 px-3 text-text-muted font-medium'>
-											<div className='inline-flex items-center gap-1.5'>
-												<Phone className='w-3.5 h-3.5 text-text-subtle shrink-0' />
-												<span>{booking.phoneNumber || 'N/A'}</span>
-											</div>
+										<td className='px-3 py-3.5 text-text-main'>
+											{getBookingVehicleName(booking)}
 										</td>
-										<td className='py-3.5 px-3 font-bold text-text-main font-mono'>
-											${(booking.totalPrice || 0).toFixed(2)}
+										<td className='whitespace-nowrap px-3 py-3.5'>
+											<p className='text-text-main'>
+												{formatDate(booking.startDate)} –{' '}
+												{formatDate(getLastRentalDay(booking.endDate))}
+											</p>
+											<p className='text-xs text-text-subtle'>
+												{getRentalDays(booking.startDate, booking.endDate)} days
+											</p>
+										</td>
+										<td className='whitespace-nowrap px-3 py-3.5 font-mono font-bold text-text-main'>
+											{formatCurrency(booking.totalPrice)}
 										</td>
 										<td className='py-3.5 pl-3 pr-6 text-right'>
 											<BookingStatusBadge
@@ -297,299 +412,210 @@ export default function AdminPage() {
 							</tbody>
 						</table>
 					</div>
-
-					<div className='sm:hidden divide-y divide-border-main/50'>
-						{recentBookings.map((booking: any) => (
-							<div
-								key={booking._id}
-								className='p-4 flex items-center justify-between gap-3 hover:bg-ui-hover/50 transition-colors'
-							>
-								<div className='space-y-1 min-w-0'>
-									<div className='flex items-center gap-2'>
-										<span className='font-mono text-xs font-bold text-text-main'>
-											#{booking._id.slice(-8).toUpperCase()}
-										</span>
-										<span className='text-xs font-bold font-mono text-primary'>
-											${(booking.totalPrice || 0).toFixed(2)}
-										</span>
-									</div>
-									<p className='text-xs text-text-muted flex items-center gap-1.5 truncate'>
-										<Phone className='w-3 h-3 text-text-subtle shrink-0' />
-										{booking.phoneNumber || 'N/A'}
-									</p>
-								</div>
-								<div className='shrink-0'>
-									<BookingStatusBadge
-										status={booking.status as BookingStatus}
-									/>
-								</div>
-							</div>
-						))}
-					</div>
-
 					{recentBookings.length === 0 && (
 						<div className='p-8 text-center text-xs text-text-muted'>
 							No bookings recorded yet.
 						</div>
 					)}
-				</div>
+				</DashboardCard>
 
-				<div className='xl:col-span-5 bg-card-bg rounded-2xl border border-border-main shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-5'>
-					<div className='flex items-start justify-between gap-3'>
-						<div>
-							<div className='flex items-center gap-2'>
-								<h2 className='text-base font-bold text-text-main'>
-									Fleet by Category
-								</h2>
-								<span className='px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-primary/10 text-primary'>
-									{categoriesWithCounts.length}
-								</span>
-							</div>
-							<p className='text-xs text-text-muted mt-0.5'>
-								Showing {visibleCategories.length} of{' '}
-								{categoriesWithCounts.length} categories
-							</p>
-						</div>
-
-						{totalCategoryPages > 1 && (
-							<div className='flex items-center gap-1.5 shrink-0'>
-								<button
-									type='button'
-									onClick={() => setCategoryPage(p => Math.max(0, p - 1))}
-									disabled={safeCategoryPage === 0}
-									aria-label='Previous categories'
-									className='w-8 h-8 rounded-lg border border-border-main bg-main-bg/60 flex items-center justify-center text-text-main hover:bg-ui-hover disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer'
-								>
-									<ChevronLeft className='w-4 h-4' />
-								</button>
-								<span className='text-xs font-mono text-text-muted px-1'>
-									{safeCategoryPage + 1}/{totalCategoryPages}
-								</span>
-								<button
-									type='button'
-									onClick={() =>
-										setCategoryPage(p =>
-											Math.min(totalCategoryPages - 1, p + 1),
-										)
-									}
-									disabled={safeCategoryPage >= totalCategoryPages - 1}
-									aria-label='Next categories'
-									className='w-8 h-8 rounded-lg border border-border-main bg-main-bg/60 flex items-center justify-center text-text-main hover:bg-ui-hover disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer'
-								>
-									<ChevronRight className='w-4 h-4' />
-								</button>
-							</div>
-						)}
-					</div>
-
-					{visibleCategories.length > 0 ? (
-						<div className='grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3 gap-3 my-auto'>
-							{visibleCategories.map((category: any) => {
-								const sharePercent =
-									totalVehicles > 0
-										? Math.round((category.count / totalVehicles) * 100)
-										: 0
-								return (
-									<div
-										key={category._id}
-										className='p-3.5 bg-main-bg/50 rounded-xl border border-border-main/80 flex flex-col justify-between min-h-26 hover:border-primary/50 hover:bg-ui-hover/60 transition-all group'
-									>
-										<div className='flex items-start justify-between gap-2'>
-											<span className='text-xs font-bold text-text-main line-clamp-2 group-hover:text-primary transition-colors'>
-												{category.name}
-											</span>
-											<Layers className='w-3.5 h-3.5 text-text-subtle group-hover:text-primary shrink-0 transition-colors' />
-										</div>
-
-										<div className='mt-3 space-y-1.5'>
-											<div className='flex items-baseline justify-between gap-1'>
-												<span className='text-xl font-bold text-text-main font-mono'>
-													{category.count}
-													<span className='text-[10px] font-sans font-medium uppercase tracking-wider text-text-muted ml-1'>
-														cars
-													</span>
-												</span>
-												<span className='text-[10px] font-mono text-text-muted'>
-													{sharePercent}%
-												</span>
-											</div>
-											<div className='w-full h-1.5 rounded-full bg-border-main overflow-hidden'>
-												<div
-													className='h-full rounded-full bg-primary transition-all duration-300'
-													style={{ width: `${sharePercent}%` }}
-												/>
-											</div>
-										</div>
-									</div>
-								)
-							})}
-						</div>
+				<DashboardCard
+					title='Handover schedule'
+					subtitle='Confirmed pickups & active returns due within 7 days'
+					className='xl:col-span-5'
+					action={
+						<FilterTabs
+							tabs={[
+								{
+									value: 'pickups',
+									label: 'Confirmed pickups',
+									count: stats.pickups.length,
+								},
+								{
+									value: 'returns',
+									label: 'Active returns',
+									count: stats.returns.length,
+								},
+							]}
+							active={scheduleTab}
+							onChange={setScheduleTab}
+						/>
+					}
+				>
+					{schedule.length > 0 ? (
+						<ul className='divide-y divide-border-main/50 py-1'>
+							{schedule.map(item => (
+								<ScheduleRow
+									key={item.booking._id}
+									item={item}
+									kind={scheduleTab}
+								/>
+							))}
+						</ul>
 					) : (
-						<div className='py-10 text-center text-xs text-text-muted'>
-							No categories created yet.
+						<div className='flex h-full min-h-48 items-center justify-center p-8 text-center text-xs text-text-muted'>
+							{scheduleTab === 'pickups'
+								? 'No confirmed pickups scheduled in the next 7 days.'
+								: 'No active rentals due for return in the next 7 days.'}
 						</div>
 					)}
-				</div>
+				</DashboardCard>
 			</div>
 
-			<div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-				<div className='bg-card-bg rounded-2xl border border-border-main shadow-xs p-5 sm:p-6 flex flex-col'>
-					<div className='flex items-center justify-between gap-4 pb-3 border-b border-border-main/60 shrink-0'>
-						<div>
-							<h2 className='text-base font-bold text-text-main'>
-								Latest Registered Users
-							</h2>
-							<p className='text-xs text-text-muted mt-0.5'>
-								Newest members and assigned roles
-							</p>
+			<div className='grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3'>
+				<DashboardCard
+					title='Fleet snapshot'
+					subtitle={`${fleet.total} total · ${fleet.available} marked available`}
+					href='/admin/vehicles'
+				>
+					<div className='space-y-5 p-5 sm:p-6'>
+						<div className='space-y-3'>
+							<div className='flex h-3 overflow-hidden rounded-full bg-border-main'>
+								<div
+									className='bg-primary'
+									style={{ width: `${toPercent(fleet.onRoad)}%` }}
+								/>
+								<div
+									className='bg-emerald-500'
+									style={{ width: `${toPercent(idle)}%` }}
+								/>
+								<div
+									className='bg-zinc-400'
+									style={{ width: `${toPercent(fleet.unavailable)}%` }}
+								/>
+							</div>
+							<ul className='space-y-2 text-sm'>
+								{[
+									{
+										label: 'Active rentals (on road)',
+										value: fleet.onRoad,
+										dot: 'bg-primary',
+									},
+									{
+										label: 'Idle & available',
+										value: idle,
+										dot: 'bg-emerald-500',
+									},
+									{
+										label: 'Unavailable / offline',
+										value: fleet.unavailable,
+										dot: 'bg-zinc-400',
+									},
+								].map(row => (
+									<li key={row.label} className='flex items-center gap-2.5'>
+										<span className={`h-2.5 w-2.5 rounded-full ${row.dot}`} />
+										<span className='flex-1 text-text-muted'>{row.label}</span>
+										<span className='font-mono font-semibold text-text-main'>
+											{row.value}
+										</span>
+									</li>
+								))}
+							</ul>
 						</div>
-						<Link
-							href='/admin/users'
-							className='text-xs font-semibold text-primary hover:text-primary-hover inline-flex items-center gap-1 transition-colors shrink-0'
-						>
-							<span>All users</span>
-							<ArrowUpRight className='w-3.5 h-3.5' />
-						</Link>
-					</div>
 
-					<div className='divide-y divide-border-main/50 flex-1 mt-1'>
-						{recentUsers.map((user: any) => {
-							const userRole: UserRole = user.role || 'USER'
-							const roleInfo = ROLE_CONFIG[userRole] ?? ROLE_CONFIG.USER
+						<div className='space-y-3 border-t border-border-main/60 pt-5'>
+							<p className='text-xs font-semibold uppercase tracking-wider text-text-muted'>
+								Top categories
+							</p>
+							{stats.topCategories.map(category => (
+								<div key={category._id} className='space-y-1.5'>
+									<div className='flex items-center justify-between text-xs'>
+										<span className='font-semibold text-text-main'>
+											{category.name}
+										</span>
+										<span className='font-mono text-text-muted'>
+											{category.count}
+										</span>
+									</div>
+									<div className='h-1.5 overflow-hidden rounded-full bg-border-main'>
+										<div
+											className='h-full rounded-full bg-primary'
+											style={{ width: `${toPercent(category.count)}%` }}
+										/>
+									</div>
+								</div>
+							))}
+							{stats.topCategories.length === 0 && (
+								<p className='text-xs text-text-muted'>
+									No categories created yet.
+								</p>
+							)}
+						</div>
+					</div>
+				</DashboardCard>
+
+				<DashboardCard
+					title='Newest users'
+					subtitle='Latest registrations'
+					href='/admin/users'
+					linkLabel='All users'
+				>
+					<ul className='divide-y divide-border-main/50 px-5 py-1 sm:px-6'>
+						{recentUsers.map(user => {
+							const role = (user.role || 'USER') as UserRole
+							const roleInfo = ROLE_CONFIG[role] ?? ROLE_CONFIG.USER
 							const RoleIcon = roleInfo.icon
-							const firstName = user.firstName || 'User'
-							const lastName = user.lastName || ''
+							const fullName = `${user.firstName} ${user.lastName}`.trim()
 
 							return (
-								<div
-									key={user._id}
-									className='flex items-center gap-3.5 py-3.5 px-2 -mx-2 rounded-xl hover:bg-ui-hover/60 transition-colors'
-								>
-									<div className='relative w-10 h-10 rounded-full bg-primary/10 border border-primary/25 overflow-hidden shrink-0 flex items-center justify-center'>
-										{user.avatarUrl ? (
-											<Image
-												src={`${BASE_URL}${user.avatarUrl}`}
-												alt={firstName}
-												fill
-												sizes='40px'
-												className='object-contain'
-											/>
-										) : (
-											<span className='text-primary font-bold text-sm uppercase'>
-												{firstName[0]}
-											</span>
-										)}
-									</div>
-
-									<div className='flex-1 min-w-0'>
+								<li key={user._id} className='flex items-center gap-3 py-3'>
+									<UserAvatar name={fullName} src={user.avatarUrl} size={40} />
+									<div className='min-w-0 flex-1'>
 										<p
-											className={`text-sm font-semibold truncate ${roleInfo.nameColor}`}
+											className={`truncate text-sm font-semibold ${roleInfo.nameColor}`}
 										>
-											{firstName} {lastName}
+											{fullName}
 										</p>
-										<p className='text-xs text-text-muted truncate mt-0.5'>
+										<p className='truncate text-xs text-text-muted'>
 											{user.email}
 										</p>
 									</div>
-
 									<span
-										className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] uppercase font-bold tracking-wider border shrink-0 ${roleInfo.bg}`}
+										className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${roleInfo.bg}`}
 									>
-										<RoleIcon className='w-3 h-3' />
-										<span>{roleInfo.label}</span>
+										<RoleIcon className='h-3 w-3' />
+										{roleInfo.label}
 									</span>
-								</div>
+								</li>
 							)
 						})}
 						{recentUsers.length === 0 && (
-							<p className='text-xs text-text-muted py-8 text-center'>
+							<li className='py-8 text-center text-xs text-text-muted'>
 								No users registered yet.
-							</p>
+							</li>
 						)}
-					</div>
-				</div>
+					</ul>
+				</DashboardCard>
 
-				<div className='bg-card-bg rounded-2xl border border-border-main shadow-xs p-5 sm:p-6 flex flex-col'>
-					<div className='flex items-center justify-between gap-4 pb-3 border-b border-border-main/60 shrink-0'>
-						<div>
-							<h2 className='text-base font-bold text-text-main'>
-								Recently Added Vehicles
-							</h2>
-							<p className='text-xs text-text-muted mt-0.5'>
-								Latest additions to your rental fleet
-							</p>
-						</div>
-						<Link
-							href='/admin/vehicles'
-							className='text-xs font-semibold text-primary hover:text-primary-hover inline-flex items-center gap-1 transition-colors shrink-0'
-						>
-							<span>All vehicles</span>
-							<ArrowUpRight className='w-3.5 h-3.5' />
-						</Link>
-					</div>
-
-					<div className='divide-y divide-border-main/50 flex-1 mt-1'>
-						{latestVehicles.map((vehicle: any) => {
-							const imageUrl = vehicle.images?.[0] || vehicle.imageUrl
-							return (
-								<div
-									key={vehicle._id}
-									className='flex items-center gap-3.5 py-3.5 px-2 -mx-2 rounded-xl hover:bg-ui-hover/60 transition-colors'
-								>
-									<div className='relative w-14 h-11 rounded-xl bg-main-bg overflow-hidden shrink-0 border border-border-main flex items-center justify-center p-1'>
-										{imageUrl ? (
-											<Image
-												src={`${BASE_URL}${imageUrl}`}
-												alt={vehicle.name || 'Vehicle'}
-												fill
-												sizes='56px'
-												className='object-contain p-1'
-											/>
-										) : (
-											<Car className='w-5 h-5 text-text-subtle' />
-										)}
-									</div>
-
-									<div className='flex-1 min-w-0'>
-										<p className='text-sm font-bold text-text-main truncate'>
-											{vehicle.name ||
-												`${vehicle.brand?.name || ''} ${vehicle.model?.name || ''}`}
-										</p>
-										<div className='flex items-center gap-1.5 mt-1 text-xs text-text-muted truncate'>
-											{vehicle.year && (
-												<span className='px-1.5 py-0.5 rounded bg-main-bg border border-border-main text-[11px] font-mono'>
-													{vehicle.year}
-												</span>
-											)}
-											<span className='truncate'>
-												{vehicle.transmission || vehicle.fuelType || ''}
-											</span>
-										</div>
-									</div>
-
-									<div className='text-right shrink-0 flex flex-col items-end justify-center'>
-										{vehicle.oldPrice && (
-											<span className='text-[11px] text-text-subtle line-through font-mono leading-none mb-0.5'>
-												${vehicle.oldPrice.toFixed(2)}
-											</span>
-										)}
-										<span className='text-sm font-bold text-text-main font-mono'>
-											${(vehicle.pricePerDay || 0).toFixed(2)}
-											<span className='text-[10px] text-text-muted font-sans font-normal'>
-												/day
-											</span>
-										</span>
-									</div>
+				<DashboardCard
+					title='Latest messages'
+					subtitle='From the contact form'
+					href='/admin/contacts'
+				>
+					<ul className='divide-y divide-border-main/50 px-5 py-1 sm:px-6'>
+						{latestMessages.map(message => (
+							<li key={message._id} className='py-3'>
+								<div className='flex items-center gap-2'>
+									<Mail className='h-3.5 w-3.5 shrink-0 text-text-subtle' />
+									<p className='flex-1 truncate text-sm font-semibold text-text-main'>
+										{message.subject}
+									</p>
+									<span className='shrink-0 text-[11px] text-text-subtle'>
+										{timeAgo(message.createdAt)}
+									</span>
 								</div>
-							)
-						})}
-						{latestVehicles.length === 0 && (
-							<p className='text-xs text-text-muted py-8 text-center'>
-								No vehicles added yet.
-							</p>
+								<p className='mt-1 truncate text-xs text-text-muted'>
+									{message.name}: {message.message}
+								</p>
+							</li>
+						))}
+						{latestMessages.length === 0 && (
+							<li className='py-8 text-center text-xs text-text-muted'>
+								No messages received yet.
+							</li>
 						)}
-					</div>
-				</div>
+					</ul>
+				</DashboardCard>
 			</div>
 		</div>
 	)

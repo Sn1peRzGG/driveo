@@ -3,7 +3,6 @@
 import { useUserActions } from '@/src/hooks/useUserActions'
 import api, { BASE_URL } from '@/src/lib/api'
 import { Vehicle } from '@/src/types/vehicle'
-import { formatDateToEuropean } from '@/src/utils/dateFormat'
 import { useQuery } from '@tanstack/react-query'
 import {
 	AlertTriangle,
@@ -17,6 +16,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 import { DoorsIcon, FuelIcon, GearboxIcon, SeatIcon } from '../VehicleIcons'
+import { formatDate } from '@/src/lib/format'
 
 export default function FullVehicleCard(vehicle: Vehicle) {
 	const carFeatures = vehicle.features?.length > 0 ? vehicle.features : []
@@ -209,8 +209,8 @@ export default function FullVehicleCard(vehicle: Vehicle) {
 							<Info size={20} className='shrink-0 text-primary' />
 							<span>
 								You have an active or upcoming confirmed booking for this
-								vehicle ({formatDateToEuropean(existingUserBooking.startDate)} –{' '}
-								{formatDateToEuropean(existingUserBooking.endDate)}
+								vehicle ({formatDate(existingUserBooking.startDate)} –{' '}
+								{formatDate(existingUserBooking.endDate)}
 								).
 							</span>
 						</div>
