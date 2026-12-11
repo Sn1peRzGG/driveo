@@ -8,6 +8,7 @@ import {
 import api from '@/src/lib/api'
 import { getApiError } from '@/src/lib/errorHandler'
 import { getFieldErrors } from '@/src/utils/getFieldErrors'
+import { normalizePhoneNumber } from '@/src/utils/phone'
 import {
 	ArrowRight,
 	Loader2,
@@ -40,18 +41,6 @@ function parseBirthDate(value: string): Date | null {
 		return null
 	}
 	return date
-}
-
-function normalizePhone(raw: string): string {
-	const cleaned = raw.trim().replace(/[^\d+]/g, '')
-	if (!cleaned) return ''
-
-	if (cleaned.startsWith('+')) {
-		return '+' + cleaned.slice(1).replace(/\D/g, '')
-	}
-
-	const digitsOnly = cleaned.replace(/\D/g, '').replace(/^0+/, '')
-	return digitsOnly ? `+${digitsOnly}` : ''
 }
 
 export default function SignupPage() {
@@ -156,7 +145,7 @@ export default function SignupPage() {
 			}
 		}
 
-		const normalizedPhone = normalizePhone(formData.phoneNumber)
+		const normalizedPhone = normalizePhoneNumber(formData.phoneNumber)
 
 		if (!normalizedPhone || !PHONE_REGEX.test(normalizedPhone)) {
 			newErrors.phoneNumber = 'Invalid phone number'
@@ -204,7 +193,7 @@ export default function SignupPage() {
 			firstName: formData.firstName.trim(),
 			lastName: formData.lastName.trim(),
 			birthDate: parsedBirthDate ? parsedBirthDate.toISOString() : '',
-			phoneNumber: normalizePhone(formData.phoneNumber),
+			phoneNumber: normalizePhoneNumber(formData.phoneNumber),
 		}
 
 		try {
@@ -315,7 +304,7 @@ export default function SignupPage() {
 
 					<FormInput
 						label='Phone Number'
-						type='text'
+						type='tel'
 						placeholder='+491711234567'
 						value={formData.phoneNumber}
 						error={errors.phoneNumber}
@@ -327,6 +316,8 @@ export default function SignupPage() {
 						}}
 						tooltipText='International format. Must start with + followed by 10 to 15 digits.'
 						required
+						autoComplete='tel'
+						inputMode='tel'
 					/>
 
 					<FormInput

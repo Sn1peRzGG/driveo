@@ -144,6 +144,7 @@ export default function LoginPage() {
 						}}
 						tooltipText='Must be at least 8 characters with uppercase, lowercase, and numeric characters.'
 						required
+						autoComplete='password'
 					/>
 
 					<div className='text-right text-sm'>

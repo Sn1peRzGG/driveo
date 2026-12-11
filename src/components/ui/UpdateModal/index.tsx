@@ -6,6 +6,10 @@ import {
 	parseEuropeanToISO,
 	validateBirthDate,
 } from '@/src/lib/format'
+import {
+	getPhoneValidationError,
+	normalizePhoneNumber,
+} from '@/src/utils/phone'
 import { Folder, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -54,6 +58,7 @@ export default function UpdateModal({
 	const [birthDate, setBirthDate] = useState('')
 	const [birthDateError, setBirthDateError] = useState('')
 	const [phoneNumber, setPhoneNumber] = useState('')
+	const [phoneError, setPhoneError] = useState('')
 	const [city, setCity] = useState('')
 	const [imageFile, setImageFile] = useState<File | null>(null)
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -69,6 +74,7 @@ export default function UpdateModal({
 			)
 			setBirthDateError('')
 			setPhoneNumber(initialData.phoneNumber)
+			setPhoneError('')
 			setCity(initialData.city || '')
 			setImageFile(null)
 			setFileError(null)
@@ -105,27 +111,22 @@ export default function UpdateModal({
 		e.preventDefault()
 
 		const dateErr = validateBirthDate(birthDate, 18)
-		if (dateErr) {
-			setBirthDateError(dateErr)
-			return
-		}
+		const phErr = getPhoneValidationError(phoneNumber)
 
-		if (
-			!firstName.trim() ||
-			!lastName.trim() ||
-			!email.trim() ||
-			!phoneNumber.trim() ||
-			fileError
-		)
+		if (dateErr) setBirthDateError(dateErr)
+		if (phErr) setPhoneError(phErr)
+		if (dateErr || phErr) return
+
+		if (!firstName.trim() || !lastName.trim() || !email.trim() || fileError)
 			return
 
 		onConfirm({
-			firstName,
-			lastName,
-			email,
+			firstName: firstName.trim(),
+			lastName: lastName.trim(),
+			email: email.trim(),
 			birthDate: parseEuropeanToISO(birthDate),
-			phoneNumber,
-			city,
+			phoneNumber: normalizePhoneNumber(phoneNumber),
+			city: city.trim(),
 			imageFile,
 		})
 	}
@@ -190,8 +191,14 @@ export default function UpdateModal({
 						required
 						disabled={isLoading}
 						value={phoneNumber}
-						onChange={e => setPhoneNumber(e.target.value)}
-						placeholder='+49...'
+						error={phoneError}
+						onChange={e => {
+							setPhoneNumber(e.target.value)
+							if (phoneError) setPhoneError('')
+						}}
+						placeholder='+491711234567'
+						autoComplete='tel'
+						inputMode='tel'
 					/>
 
 					<FormBirthDatePicker
@@ -249,6 +256,7 @@ export default function UpdateModal({
 								!birthDate.trim() ||
 								!phoneNumber.trim() ||
 								!!birthDateError ||
+								!!phoneError ||
 								!!fileError
 							}
 							className='inline-flex justify-center items-center h-10 px-4 rounded-xl text-sm font-semibold text-white bg-primary hover:bg-primary-hover focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-w-22.5 shadow-sm'

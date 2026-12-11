@@ -12,6 +12,10 @@ import { useUser } from '@/src/hooks/useUser'
 import api, { BASE_URL } from '@/src/lib/api'
 import { City } from '@/src/types/city'
 import { Vehicle } from '@/src/types/vehicle'
+import {
+	getPhoneValidationError,
+	normalizePhoneNumber,
+} from '@/src/utils/phone'
 import { useQuery } from '@tanstack/react-query'
 import {
 	AlertCircle,
@@ -185,6 +189,12 @@ export default function BookVehiclePage() {
 			return
 		}
 
+		const phoneError = getPhoneValidationError(phoneNumber)
+		if (phoneError) {
+			setFormError(phoneError)
+			return
+		}
+
 		if (!dateRangeValid) {
 			setFormError('The end date cannot be earlier than the start date.')
 			return
@@ -217,7 +227,7 @@ export default function BookVehiclePage() {
 				endDate,
 				pickupCity: quote.pickupCity,
 				returnCity: quote.returnCity,
-				phoneNumber: phoneNumber.trim(),
+				phoneNumber: normalizePhoneNumber(phoneNumber),
 			})
 
 			const booking = response?.data ?? response
