@@ -1,5 +1,12 @@
 'use client'
 
+import {
+	compareValues,
+	getNextSort,
+	type SortDirection,
+	type SortState,
+	type SortValue,
+} from '@/src/lib/tableSort'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 export const ADMIN_LIMIT_OPTIONS = [50, 100]
@@ -8,12 +15,14 @@ interface UseAdminTableOptions<T> {
 	items: T[]
 	getSearchText: (item: T) => string
 	filters?: Record<string, (item: T, value: string) => boolean>
+	sorters?: Record<string, (item: T) => SortValue>
 }
 
 export function useAdminTable<T>({
 	items,
 	getSearchText,
 	filters = {},
+	sorters = {},
 }: UseAdminTableOptions<T>) {
 	const router = useRouter()
 	const pathname = usePathname()
@@ -25,6 +34,14 @@ export function useAdminTable<T>({
 	const limit = ADMIN_LIMIT_OPTIONS.includes(limitParam)
 		? limitParam
 		: ADMIN_LIMIT_OPTIONS[0]
+
+	const sortKey = searchParams.get('sort')
+	const sortDirection: SortDirection =
+		searchParams.get('order') === 'desc' ? 'desc' : 'asc'
+	const sort: SortState | null =
+		sortKey && sorters[sortKey]
+			? { key: sortKey, direction: sortDirection }
+			: null
 
 	const filterKeys = Object.keys(filters)
 	const activeFilters = Object.fromEntries(
@@ -43,10 +60,20 @@ export function useAdminTable<T>({
 		)
 	})
 
-	const total = filtered.length
+	const sorted = sort
+		? [...filtered].sort((a, b) =>
+				compareValues(
+					sorters[sort.key](a),
+					sorters[sort.key](b),
+					sort.direction,
+				),
+			)
+		: filtered
+
+	const total = sorted.length
 	const pages = Math.max(1, Math.ceil(total / limit))
 	const page = Math.min(Math.max(1, pageParam || 1), pages)
-	const rows = filtered.slice((page - 1) * limit, page * limit)
+	const rows = sorted.slice((page - 1) * limit, page * limit)
 
 	const setParams = (
 		entries: Record<string, string | null>,
@@ -77,10 +104,18 @@ export function useAdminTable<T>({
 		pages,
 		limit,
 		search,
+		sort,
 		filters: activeFilters,
 		hasActiveFilters,
 		setSearch: (value: string) => setParams({ search: value }),
 		setFilter: (key: string, value: string) => setParams({ [key]: value }),
+		setSort: (key: string) => {
+			const next = getNextSort(sort, key)
+			setParams({
+				sort: next?.key ?? null,
+				order: next?.direction === 'desc' ? 'desc' : null,
+			})
+		},
 		setPage: (value: number) =>
 			setParams({ page: value > 1 ? String(value) : null }, false),
 		setLimit: (value: number) => setParams({ limit: String(value) }),

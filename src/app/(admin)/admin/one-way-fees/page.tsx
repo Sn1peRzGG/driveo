@@ -2,15 +2,11 @@
 
 import DropdownInput from '@/src/components/ui/DropdownInput'
 import Pagination from '@/src/components/ui/Pagination'
-import {
-	useAdminOneWayFees,
-	type AdminOneWayFee,
-} from '@/src/hooks/admin/useAdminOneWayFees'
+import { useAdminOneWayFees } from '@/src/hooks/admin/useAdminOneWayFees'
 import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
-import api from '@/src/lib/api'
-import { formatCurrency } from '@/src/lib/format'
-import { useQuery } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { formatCurrency, formatDate } from '@/src/lib/format'
+import type { AdminOneWayFee } from '@/src/types/adminCatalog'
+import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import AdminButton from '../_components/AdminButton'
 import AdminPageHeader from '../_components/AdminPageHeader'
@@ -20,6 +16,9 @@ import AdminToolbar from '../_components/AdminToolbar'
 import ConfirmDialog from '../_components/ConfirmDialog'
 import OneWayFeeFormModal from '../_components/OneWayFeeFormModal'
 import RowActions from '../_components/RowActions'
+
+const routeLabel = (fee: AdminOneWayFee) =>
+	`${fee.originCity?.name ?? 'Unknown'} to ${fee.destinationCity?.name ?? 'Unknown'}`
 
 export default function AdminOneWayFeesPage() {
 	const {
@@ -31,6 +30,7 @@ export default function AdminOneWayFeesPage() {
 		search,
 		filters,
 		hasActiveFilters,
+		cityOptions,
 		isLoading,
 		isSaving,
 		isDeleting,
@@ -39,15 +39,12 @@ export default function AdminOneWayFeesPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		createFee,
 		updateFee,
 		deleteFee,
 	} = useAdminOneWayFees()
-
-	const { data: cities = [] } = useQuery<{ _id: string; name: string }[]>({
-		queryKey: ['admin', 'lookups', 'cities'],
-		queryFn: async () => (await api.get('/cities')).data.data,
-	})
 
 	const [formTarget, setFormTarget] = useState<
 		AdminOneWayFee | 'create' | null
@@ -56,33 +53,33 @@ export default function AdminOneWayFeesPage() {
 
 	const editingFee = formTarget && formTarget !== 'create' ? formTarget : null
 
-	const cityOptions = cities.map(city => ({
-		label: city.name,
-		value: city._id,
-	}))
-
 	const columns: Column<AdminOneWayFee>[] = [
 		{
-			header: 'Origin city',
+			header: 'Route',
+			sortKey: 'route',
 			accessor: fee => (
-				<span className='font-semibold text-text-main'>
-					{fee.originCity?.name ?? '-'}
-				</span>
-			),
-		},
-		{
-			header: 'Destination city',
-			accessor: fee => (
-				<span className='font-semibold text-text-main'>
-					{fee.destinationCity?.name ?? '-'}
-				</span>
+				<div className='flex items-center gap-2 font-semibold text-text-main'>
+					<span>{fee.originCity?.name ?? 'Unknown'}</span>
+					<ArrowRight size={14} className='text-text-subtle' />
+					<span>{fee.destinationCity?.name ?? 'Unknown'}</span>
+				</div>
 			),
 		},
 		{
 			header: 'Fee',
+			sortKey: 'fee',
 			accessor: fee => (
-				<span className='font-semibold text-text-main'>
+				<span className='whitespace-nowrap font-semibold text-text-main'>
 					{formatCurrency(fee.fee)}
+				</span>
+			),
+		},
+		{
+			header: 'Updated',
+			sortKey: 'updated',
+			accessor: fee => (
+				<span className='whitespace-nowrap text-text-muted'>
+					{formatDate(fee.updatedAt)}
 				</span>
 			),
 		},
@@ -112,15 +109,15 @@ export default function AdminOneWayFeesPage() {
 	return (
 		<div className='space-y-6 p-6'>
 			<AdminPageHeader
-				title='One-way Fees'
-				description='Configure inter-city drop-off fees.'
+				title='One-Way Fees'
+				description='Extra charge when a vehicle is returned in a different city.'
 				total={total}
 				actions={
 					<AdminButton
 						icon={<Plus size={16} />}
 						onClick={() => setFormTarget('create')}
 					>
-						Add one-way fee
+						Add fee
 					</AdminButton>
 				}
 			/>
@@ -130,35 +127,35 @@ export default function AdminOneWayFeesPage() {
 					<AdminSearchInput
 						value={search}
 						onChange={setSearch}
-						placeholder='Search by origin or destination city'
+						placeholder='Search by city'
 					/>
 				</div>
 				<div className='grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto'>
 					<div className='lg:w-48'>
 						<DropdownInput
-							portal
-							label='Origin city'
-							options={[{ label: 'All Origins', value: 'all' }, ...cityOptions]}
-							selected={filters.originCity}
-							onSelect={value => setFilter('originCity', value)}
+							label='From'
+							options={[{ label: 'Any origin', value: 'all' }, ...cityOptions]}
+							selected={filters.origin}
+							onSelect={value => setFilter('origin', value)}
 						/>
 					</div>
 					<div className='lg:w-48'>
 						<DropdownInput
-							portal
-							label='Destination city'
+							label='To'
 							options={[
-								{ label: 'All Destinations', value: 'all' },
+								{ label: 'Any destination', value: 'all' },
 								...cityOptions,
 							]}
-							selected={filters.destinationCity}
-							onSelect={value => setFilter('destinationCity', value)}
+							selected={filters.destination}
+							onSelect={value => setFilter('destination', value)}
 						/>
 					</div>
 				</div>
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={fees}
 				keyExtractor={fee => fee._id}
@@ -177,12 +174,12 @@ export default function AdminOneWayFeesPage() {
 			<OneWayFeeFormModal
 				isOpen={formTarget !== null}
 				onClose={() => setFormTarget(null)}
+				cityOptions={cityOptions}
 				fee={editingFee}
-				cities={cities}
 				isLoading={isSaving}
 				onSubmit={values =>
 					editingFee
-						? updateFee(editingFee._id, values, () => setFormTarget(null))
+						? updateFee(editingFee._id, values.fee, () => setFormTarget(null))
 						: createFee(values, () => setFormTarget(null))
 				}
 			/>
@@ -193,7 +190,7 @@ export default function AdminOneWayFeesPage() {
 				title='Delete one-way fee'
 				description={
 					deleteTarget
-						? `The fee between ${deleteTarget.originCity?.name} and ${deleteTarget.destinationCity?.name} will be permanently removed.`
+						? `The fee for ${routeLabel(deleteTarget)} will be removed. Customers cannot book this route until a new fee is added.`
 						: ''
 				}
 				confirmText='Delete fee'

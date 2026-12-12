@@ -103,6 +103,8 @@ export default function AdminBookingsPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		updateStatus,
 		deleteBooking,
 	} = useAdminBookings()
@@ -123,6 +125,7 @@ export default function AdminBookingsPage() {
 	const columns: Column<AdminBooking>[] = [
 		{
 			header: 'Booking',
+			sortKey: 'created',
 			accessor: booking => (
 				<div>
 					<p className='font-semibold text-text-main'>#{getShortId(booking)}</p>
@@ -134,6 +137,7 @@ export default function AdminBookingsPage() {
 		},
 		{
 			header: 'Customer',
+			sortKey: 'customer',
 			accessor: booking => (
 				<div>
 					<p className='font-semibold text-text-main'>
@@ -147,6 +151,7 @@ export default function AdminBookingsPage() {
 		},
 		{
 			header: 'Vehicle',
+			sortKey: 'vehicle',
 			accessor: booking => (
 				<div>
 					<p className='font-semibold text-text-main'>
@@ -160,10 +165,11 @@ export default function AdminBookingsPage() {
 		},
 		{
 			header: 'Period',
+			sortKey: 'period',
 			accessor: booking => (
 				<div className='whitespace-nowrap'>
 					<p className='text-text-main'>
-						{formatDate(booking.startDate)} -{' '}
+						{formatDate(booking.startDate)} –{' '}
 						{formatDate(getLastRentalDay(booking.endDate))}
 					</p>
 					<p className='text-xs text-text-subtle'>
@@ -174,20 +180,22 @@ export default function AdminBookingsPage() {
 		},
 		{
 			header: 'Route',
+			sortKey: 'route',
 			accessor: booking =>
 				booking.pickupCity?._id === booking.returnCity?._id ? (
-					<p className='text-text-main'>{booking.pickupCity?.name ?? '-'}</p>
+					<p className='text-text-main'>{booking.pickupCity?.name ?? '—'}</p>
 				) : (
 					<div>
-						<p className='text-text-main'>{booking.pickupCity?.name ?? '-'}</p>
+						<p className='text-text-main'>{booking.pickupCity?.name ?? '—'}</p>
 						<p className='text-xs text-text-subtle'>
-							to {booking.returnCity?.name ?? '-'}
+							to {booking.returnCity?.name ?? '—'}
 						</p>
 					</div>
 				),
 		},
 		{
 			header: 'Total',
+			sortKey: 'total',
 			accessor: booking => (
 				<div className='whitespace-nowrap'>
 					<p className='font-semibold text-text-main'>
@@ -204,6 +212,7 @@ export default function AdminBookingsPage() {
 		},
 		{
 			header: 'Status',
+			sortKey: 'status',
 			accessor: booking => <BookingStatusBadge status={booking.status} />,
 		},
 		{
@@ -262,7 +271,6 @@ export default function AdminBookingsPage() {
 				</div>
 				<div className='w-full lg:w-56'>
 					<DropdownInput
-						portal
 						label='City'
 						options={[{ label: 'All Cities', value: 'all' }, ...cityOptions]}
 						selected={filters.city}
@@ -272,6 +280,8 @@ export default function AdminBookingsPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={bookings}
 				keyExtractor={booking => booking._id}

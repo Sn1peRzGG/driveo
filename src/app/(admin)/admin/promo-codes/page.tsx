@@ -3,99 +3,40 @@
 import DropdownInput from '@/src/components/ui/DropdownInput'
 import Pagination from '@/src/components/ui/Pagination'
 import {
+	PROMO_STATUS_OPTIONS,
 	PROMO_TYPE_OPTIONS,
+	getPromoStatus,
+	getPromoVehicleLabel,
 	useAdminPromoCodes,
 	type AdminPromoCode,
+	type PromoStatus,
 } from '@/src/hooks/admin/useAdminPromoCodes'
 import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
-import {
-	AdminVehicle,
-	getVehicleName,
-	useAdminVehicles,
-} from '@/src/hooks/admin/useAdminVehicles'
-import { formatDate } from '@/src/lib/format'
-import { Eye, Infinity, Pencil, Plus, Trash2 } from 'lucide-react'
+import { formatDate, formatDateTime } from '@/src/lib/format'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { ToggleBadge } from '../_components/AdminBadges'
 import AdminButton from '../_components/AdminButton'
 import AdminPageHeader from '../_components/AdminPageHeader'
 import AdminSearchInput from '../_components/AdminSearchInput'
 import { AdminTable, type Column } from '../_components/AdminTable'
 import AdminToolbar from '../_components/AdminToolbar'
 import ConfirmDialog from '../_components/ConfirmDialog'
-import DetailsModal, { type DetailItem } from '../_components/DetailsModal'
+import FilterTabs from '../_components/FilterTabs'
 import PromoCodeFormModal from '../_components/PromoCodeFormModal'
 import RowActions from '../_components/RowActions'
 
-const STATUS_OPTIONS = [
-	{ label: 'All Statuses', value: 'all' },
-	{ label: 'Active', value: 'active' },
-	{ label: 'Inactive / Expired', value: 'inactive' },
-]
+type StatusFilter = PromoStatus | 'ALL'
 
-const getPromoStatus = (promo: AdminPromoCode) => {
-	const now = Date.now()
-	const start = new Date(promo.startDate).getTime()
-	const end = new Date(promo.endDate).getTime()
-	const isExhausted =
-		promo.usageLimit > 0 && promo.usageCount >= promo.usageLimit
-	return now >= start && now <= end && !isExhausted
+const STATUS_STYLES: Record<PromoStatus, string> = {
+	ACTIVE: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/25',
+	SCHEDULED: 'bg-sky-500/10 text-sky-500 border-sky-500/25',
+	EXPIRED: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20',
+	USED_UP: 'bg-amber-500/10 text-amber-500 border-amber-500/25',
 }
 
-const getVehicleLabel = (
-	vehicle: AdminPromoCode['vehicle'],
-	vehicles: AdminVehicle[] = [],
-) => {
-	if (!vehicle) return 'All vehicles'
-	const id = typeof vehicle === 'string' ? vehicle : vehicle._id
-	const fullVehicle = vehicles.find(v => v._id === id)
-	if (fullVehicle) {
-		return `${getVehicleName(fullVehicle)} (${fullVehicle.year})`
-	}
-	if (typeof vehicle === 'string') return vehicle
-
-	const brandName =
-		vehicle.brand && typeof vehicle.brand === 'object' ? vehicle.brand.name : ''
-	const modelName =
-		vehicle.model && typeof vehicle.model === 'object' ? vehicle.model.name : ''
-
-	const name = `${brandName} ${modelName}`.trim()
-	return name
-		? `${name} ${vehicle.year ? `(${vehicle.year})` : ''}`.trim()
-		: vehicle.year
-			? `(${vehicle.year})`
-			: id
-}
-
-const buildDetails = (promo: AdminPromoCode): DetailItem[] => [
-	{ label: 'Promo ID', value: promo._id, wide: true },
-	{ label: 'Code', value: promo.code },
-	{ label: 'Discount', value: `${promo.discountPercentage}%` },
-	{
-		label: 'Type',
-		value: promo.type === 'GLOBAL' ? 'Global' : 'Per Vehicle',
-	},
-	{ label: 'Applicable vehicle', value: getVehicleLabel(promo.vehicle) },
-	{ label: 'Start date', value: formatDate(promo.startDate) },
-	{ label: 'End date', value: formatDate(promo.endDate) },
-	{
-		label: 'Usage',
-		value:
-			promo.usageLimit > 0
-				? `${promo.usageCount} / ${promo.usageLimit}`
-				: `${promo.usageCount} (Unlimited)`,
-	},
-	{
-		label: 'Status',
-		value: (
-			<ToggleBadge
-				value={getPromoStatus(promo)}
-				trueLabel='Active'
-				falseLabel='Inactive'
-			/>
-		),
-	},
-]
+const STATUS_LABELS = Object.fromEntries(
+	PROMO_STATUS_OPTIONS.map(option => [option.value, option.label]),
+) as Record<PromoStatus, string>
 
 export default function AdminPromoCodesPage() {
 	const {
@@ -107,7 +48,8 @@ export default function AdminPromoCodesPage() {
 		search,
 		filters,
 		hasActiveFilters,
-		lookups,
+		statusCounts,
+		vehicleOptions,
 		isLoading,
 		isSaving,
 		isDeleting,
@@ -116,95 +58,113 @@ export default function AdminPromoCodesPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		createPromoCode,
 		updatePromoCode,
 		deletePromoCode,
 	} = useAdminPromoCodes()
 
-	const { allVehicles } = useAdminVehicles()
-
 	const [formTarget, setFormTarget] = useState<
 		AdminPromoCode | 'create' | null
 	>(null)
-	const [viewTarget, setViewTarget] = useState<AdminPromoCode | null>(null)
 	const [deleteTarget, setDeleteTarget] = useState<AdminPromoCode | null>(null)
 
-	const editingPromo = formTarget && formTarget !== 'create' ? formTarget : null
+	const editingCode = formTarget && formTarget !== 'create' ? formTarget : null
+
+	const allCount = Object.values(statusCounts).reduce(
+		(sum, count) => sum + count,
+		0,
+	)
+
+	const tabs: { value: StatusFilter; label: string; count: number }[] = [
+		{ value: 'ALL', label: 'All', count: allCount },
+		...PROMO_STATUS_OPTIONS.map(option => ({
+			value: option.value as PromoStatus,
+			label: option.label,
+			count: statusCounts[option.value] || 0,
+		})),
+	]
 
 	const columns: Column<AdminPromoCode>[] = [
 		{
 			header: 'Code',
-			accessor: promo => (
-				<div>
-					<p className='font-mono font-bold text-text-main'>{promo.code}</p>
-					<p className='text-xs text-text-subtle'>
-						{promo.type === 'GLOBAL'
-							? 'Global'
-							: getVehicleLabel(promo.vehicle)}
-					</p>
-				</div>
-			),
-		},
-		{
-			header: 'Discount',
-			accessor: promo => (
-				<span className='font-semibold text-primary'>
-					{promo.discountPercentage}% OFF
+			sortKey: 'code',
+			accessor: code => (
+				<span className='rounded-md border border-border-main bg-main-bg px-2 py-1 font-mono text-xs font-bold text-text-main'>
+					{code.code}
 				</span>
 			),
 		},
 		{
-			header: 'Validity period',
-			accessor: promo => (
-				<div className='whitespace-nowrap text-sm text-text-main'>
-					{formatDate(promo.startDate)} - {formatDate(promo.endDate)}
+			header: 'Discount',
+			sortKey: 'discount',
+			accessor: code => (
+				<span className='font-semibold text-text-main'>
+					{code.discountPercentage}%
+				</span>
+			),
+		},
+		{
+			header: 'Applies to',
+			sortKey: 'appliesTo',
+			accessor: code => (
+				<span className='text-text-main'>{getPromoVehicleLabel(code)}</span>
+			),
+		},
+		{
+			header: 'Valid',
+			sortKey: 'valid',
+			accessor: code => (
+				<div className='whitespace-nowrap text-xs'>
+					<p className='text-text-main'>{formatDate(code.startDate)}</p>
+					<p className='text-text-subtle'>to {formatDate(code.endDate)}</p>
 				</div>
 			),
 		},
 		{
-			header: 'Usage',
-			accessor: promo => (
-				<span className='inline-flex items-center text-text-main'>
-					{promo.usageCount} /{' '}
-					{promo.usageLimit > 0 ? (
-						promo.usageLimit
-					) : (
-						<Infinity size={16} className='ml-0.5 inline shrink-0' />
-					)}
+			header: 'Used',
+			sortKey: 'used',
+			accessor: code => (
+				<span className='whitespace-nowrap text-text-main'>
+					{code.usageCount} / {code.usageLimit > 0 ? code.usageLimit : '∞'}
 				</span>
 			),
 		},
 		{
 			header: 'Status',
-			accessor: promo => (
-				<ToggleBadge
-					value={getPromoStatus(promo)}
-					trueLabel='Active'
-					falseLabel='Inactive'
-				/>
-			),
+			sortKey: 'status',
+			accessor: code => {
+				const status = getPromoStatus(code)
+				return (
+					<span
+						className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${STATUS_STYLES[status]}`}
+					>
+						{STATUS_LABELS[status]}
+					</span>
+				)
+			},
 		},
 		{
 			header: 'Actions',
 			className: 'text-right',
-			accessor: promo => (
+			accessor: code => (
 				<RowActions
 					actions={[
 						{
-							label: 'View details',
-							icon: Eye,
-							onClick: () => setViewTarget(promo),
-						},
-						{
 							label: 'Edit promo code',
 							icon: Pencil,
-							onClick: () => setFormTarget(promo),
+							onClick: () => setFormTarget(code),
 						},
 						{
-							label: 'Delete promo code',
+							label:
+								code.usageCount > 0
+									? 'Used codes cannot be deleted'
+									: 'Delete promo code',
 							icon: Trash2,
 							variant: 'danger',
-							onClick: () => setDeleteTarget(promo),
+							disabled: code.usageCount > 0,
+							onClick: () => setDeleteTarget(code),
 						},
 					]}
 				/>
@@ -216,7 +176,7 @@ export default function AdminPromoCodesPage() {
 		<div className='space-y-6 p-6'>
 			<AdminPageHeader
 				title='Promo Codes'
-				description='Create and manage discount codes and promotional campaigns.'
+				description='Discount codes customers can apply to a booking.'
 				total={total}
 				actions={
 					<AdminButton
@@ -228,43 +188,41 @@ export default function AdminPromoCodesPage() {
 				}
 			/>
 
+			<FilterTabs
+				tabs={tabs}
+				active={
+					(filters.status === 'all' ? 'ALL' : filters.status) as StatusFilter
+				}
+				onChange={value => setFilter('status', value === 'ALL' ? 'all' : value)}
+			/>
+
 			<AdminToolbar onReset={resetFilters} canReset={hasActiveFilters}>
-				<div className='w-full lg:max-w-sm'>
+				<div className='w-full lg:max-w-md'>
 					<AdminSearchInput
 						value={search}
 						onChange={setSearch}
-						placeholder='Search by code, vehicle or ID'
+						placeholder='Search by code or vehicle'
 					/>
 				</div>
-				<div className='grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto'>
-					<div className='lg:w-44'>
-						<DropdownInput
-							portal
-							label='Type'
-							options={[
-								{ label: 'All Types', value: 'all' },
-								...PROMO_TYPE_OPTIONS,
-							]}
-							selected={filters.type}
-							onSelect={value => setFilter('type', value)}
-						/>
-					</div>
-					<div className='lg:w-44'>
-						<DropdownInput
-							portal
-							label='Status'
-							options={STATUS_OPTIONS}
-							selected={filters.status}
-							onSelect={value => setFilter('status', value)}
-						/>
-					</div>
+				<div className='w-full lg:w-52'>
+					<DropdownInput
+						label='Type'
+						options={[
+							{ label: 'All Types', value: 'all' },
+							...PROMO_TYPE_OPTIONS,
+						]}
+						selected={filters.type}
+						onSelect={value => setFilter('type', value)}
+					/>
 				</div>
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={promoCodes}
-				keyExtractor={promo => promo._id}
+				keyExtractor={code => code._id}
 				emptyMessage={
 					isLoading ? 'Loading promo codes...' : 'No promo codes found.'
 				}
@@ -282,24 +240,16 @@ export default function AdminPromoCodesPage() {
 			<PromoCodeFormModal
 				isOpen={formTarget !== null}
 				onClose={() => setFormTarget(null)}
-				promoCode={editingPromo}
-				lookups={lookups}
-				allVehicles={allVehicles}
+				promoCode={editingCode}
+				vehicleOptions={vehicleOptions}
 				isLoading={isSaving}
 				onSubmit={values =>
-					editingPromo
-						? updatePromoCode(editingPromo._id, values, () =>
+					editingCode
+						? updatePromoCode(editingCode._id, values, () =>
 								setFormTarget(null),
 							)
 						: createPromoCode(values, () => setFormTarget(null))
 				}
-			/>
-
-			<DetailsModal
-				isOpen={!!viewTarget}
-				onClose={() => setViewTarget(null)}
-				title={viewTarget ? viewTarget.code : 'Promo Code'}
-				items={viewTarget ? buildDetails(viewTarget) : []}
 			/>
 
 			<ConfirmDialog
@@ -308,7 +258,7 @@ export default function AdminPromoCodesPage() {
 				title='Delete promo code'
 				description={
 					deleteTarget
-						? `Promo code ${deleteTarget.code} will be permanently deleted.`
+						? `${deleteTarget.code} will be permanently deleted. It has not been used yet, so no booking is affected.`
 						: ''
 				}
 				confirmText='Delete code'

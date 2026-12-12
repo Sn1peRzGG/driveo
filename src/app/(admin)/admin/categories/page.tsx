@@ -9,7 +9,6 @@ import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
 import { BASE_URL } from '@/src/lib/api'
 import { formatDate } from '@/src/lib/format'
 import { FolderTree, Pencil, Plus, Trash2 } from 'lucide-react'
-import Image from 'next/image'
 import { useState } from 'react'
 import AdminButton from '../_components/AdminButton'
 import AdminPageHeader from '../_components/AdminPageHeader'
@@ -19,6 +18,7 @@ import AdminToolbar from '../_components/AdminToolbar'
 import CategoryFormModal from '../_components/CategoryFormModal'
 import ConfirmDialog from '../_components/ConfirmDialog'
 import RowActions from '../_components/RowActions'
+import Image from 'next/image'
 
 export default function AdminCategoriesPage() {
 	const {
@@ -36,6 +36,8 @@ export default function AdminCategoriesPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		createCategory,
 		updateCategory,
 		deleteCategory,
@@ -52,6 +54,7 @@ export default function AdminCategoriesPage() {
 	const columns: Column<AdminCategory>[] = [
 		{
 			header: 'Category',
+			sortKey: 'category',
 			accessor: category => (
 				<div className='flex items-center gap-3'>
 					<div className='flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-main bg-main-bg text-text-subtle'>
@@ -76,12 +79,14 @@ export default function AdminCategoriesPage() {
 		},
 		{
 			header: 'Vehicles',
+			sortKey: 'vehicles',
 			accessor: category => (
 				<span className='text-text-main'>{category.count ?? 0}</span>
 			),
 		},
 		{
 			header: 'Created',
+			sortKey: 'created',
 			accessor: category => (
 				<span className='whitespace-nowrap text-text-muted'>
 					{formatDate(category.createdAt)}
@@ -142,6 +147,8 @@ export default function AdminCategoriesPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={categories}
 				keyExtractor={category => category._id}

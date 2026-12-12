@@ -32,7 +32,6 @@ export interface AdminVehicle {
 	features: string[]
 	type: string
 	isAvailable: boolean
-	isDeleted?: boolean
 }
 
 export interface LookupItem {
@@ -137,7 +136,7 @@ export function useAdminVehicles() {
 		error,
 	} = useQuery<AdminVehicle[]>({
 		queryKey: QUERY_KEY,
-		queryFn: async () => (await api.get('/vehicles/admin')).data.data,
+		queryFn: async () => (await api.get('/vehicles')).data.data,
 	})
 
 	const { data: brands = [] } = useLookup('brands', '/brands')
@@ -151,6 +150,14 @@ export function useAdminVehicles() {
 
 	const table = useAdminTable<AdminVehicle>({
 		items: vehicles,
+		sorters: {
+			vehicle: vehicle => getVehicleName(vehicle),
+			category: vehicle => vehicle.category?.name,
+			city: vehicle => vehicle.city?.name,
+			seats: vehicle => vehicle.seats,
+			price: vehicle => vehicle.pricePerDay,
+			status: vehicle => vehicle.isAvailable,
+		},
 		getSearchText: vehicle =>
 			[
 				vehicle._id,
@@ -240,21 +247,6 @@ export function useAdminVehicles() {
 		onError: err => toast.error(getApiError(err)),
 	})
 
-	const restoreMutation = useMutation({
-		mutationFn: async (id: string) =>
-			(
-				await api.patch(`/vehicles/${id}`, {
-					isDeleted: false,
-					isAvailable: true,
-				})
-			).data.data,
-		onSuccess: () => {
-			toast.success('Vehicle restored')
-			invalidate()
-		},
-		onError: err => toast.error(getApiError(err)),
-	})
-
 	const deleteMutation = useMutation({
 		mutationFn: async (id: string) =>
 			(await api.delete(`/vehicles/${id}`)).data,
@@ -282,6 +274,8 @@ export function useAdminVehicles() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		filterOptions,
 		lookups,
 		totalVehicles: vehicles.length,
@@ -289,9 +283,6 @@ export function useAdminVehicles() {
 		isLoading,
 		isSaving: createMutation.isPending || updateMutation.isPending,
 		isTogglingAvailability: availabilityMutation.isPending,
-		isRestoring: restoreMutation.isPending,
-		restoreVehicle: (id: string, onSuccess?: () => void) =>
-			restoreMutation.mutate(id, { onSuccess }),
 		isDeleting: deleteMutation.isPending,
 		createVehicle: (values: VehicleFormValues, onSuccess?: () => void) =>
 			createMutation.mutate(values, { onSuccess }),

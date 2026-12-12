@@ -172,7 +172,7 @@ const COPY: Record<
 	},
 }
 
-const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '-')
+const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '—')
 
 const jsonBlock = (value: unknown) => (
 	<pre className='max-h-64 overflow-auto rounded-xl border border-border-main bg-main-bg p-3 text-xs text-text-main whitespace-pre-wrap wrap-break-words'>
@@ -206,7 +206,7 @@ const buildAdminDetails = (log: AdminLog): DetailItem[] => [
 	{ label: 'Log ID', value: log._id, wide: true },
 	{ label: 'Time', value: formatDateTimeSeconds(log.createdAt) },
 	{ label: 'Result', value: <ResultBadge success={log.success} /> },
-	{ label: 'Staff member', value: log.actorName || '-' },
+	{ label: 'Staff member', value: log.actorName || '—' },
 	{ label: 'Email', value: log.actorEmail },
 	{ label: 'Role', value: <RoleBadge role={log.actorRole as UserRole} /> },
 	{ label: 'Actor ID', value: log.actorId },
@@ -241,6 +241,8 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		showLatest,
 		refresh,
 	} = useAdminLogs(kind)
@@ -249,6 +251,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 
 	const timeColumn: Column<LogEntry> = {
 		header: 'Time',
+		sortKey: 'createdAt',
 		accessor: log => (
 			<span className='whitespace-nowrap font-mono text-xs text-text-muted'>
 				{formatDateTimeSeconds(log.createdAt)}
@@ -276,21 +279,24 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		timeColumn,
 		{
 			header: 'Level',
+			sortKey: 'level',
 			accessor: log => <LogLevelBadge level={(log as GlobalLog).level} />,
 		},
 		{
 			header: 'Event',
+			sortKey: 'event',
 			accessor: log => {
 				const entry = log as GlobalLog
 				return entry.event ? (
 					<EventBadge event={entry.event} />
 				) : (
-					<span className='text-text-subtle'>-</span>
+					<span className='text-text-subtle'>—</span>
 				)
 			},
 		},
 		{
 			header: 'Request',
+			sortKey: 'path',
 			accessor: log => {
 				const entry = log as GlobalLog
 				return (
@@ -305,10 +311,12 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		},
 		{
 			header: 'Status',
+			sortKey: 'statusCode',
 			accessor: log => <StatusCodeBadge code={(log as GlobalLog).statusCode} />,
 		},
 		{
 			header: 'Duration',
+			sortKey: 'durationMs',
 			accessor: log => (
 				<span className='whitespace-nowrap font-mono text-xs text-text-muted'>
 					{(log as GlobalLog).durationMs} ms
@@ -317,6 +325,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		},
 		{
 			header: 'User',
+			sortKey: 'userRole',
 			accessor: log => {
 				const entry = log as GlobalLog
 				return entry.userRole ? (
@@ -337,9 +346,10 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		},
 		{
 			header: 'IP',
+			sortKey: 'ip',
 			accessor: log => (
 				<span className='font-mono text-xs text-text-muted'>
-					{(log as GlobalLog).ip ?? '-'}
+					{(log as GlobalLog).ip ?? '—'}
 				</span>
 			),
 		},
@@ -350,6 +360,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		timeColumn,
 		{
 			header: 'Staff member',
+			sortKey: 'actorName',
 			accessor: log => {
 				const entry = log as AdminLog
 				return (
@@ -366,16 +377,19 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		},
 		{
 			header: 'Role',
+			sortKey: 'actorRole',
 			accessor: log => (
 				<RoleBadge role={(log as AdminLog).actorRole as UserRole} />
 			),
 		},
 		{
 			header: 'Action',
+			sortKey: 'action',
 			accessor: log => <ActionBadge action={(log as AdminLog).action} />,
 		},
 		{
 			header: 'Target',
+			sortKey: 'resource',
 			accessor: log => {
 				const entry = log as AdminLog
 				return (
@@ -390,6 +404,7 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		},
 		{
 			header: 'Result',
+			sortKey: 'success',
 			accessor: log => {
 				const entry = log as AdminLog
 				return (
@@ -402,9 +417,10 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 		},
 		{
 			header: 'IP',
+			sortKey: 'ip',
 			accessor: log => (
 				<span className='font-mono text-xs text-text-muted'>
-					{(log as AdminLog).ip ?? '-'}
+					{(log as AdminLog).ip ?? '—'}
 				</span>
 			),
 		},
@@ -478,6 +494,8 @@ export default function LogsView({ kind }: { kind: LogKind }) {
 			)}
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={kind === 'global' ? globalColumns : adminColumns}
 				data={rows}
 				keyExtractor={log => log._id}

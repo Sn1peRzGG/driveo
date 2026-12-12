@@ -36,6 +36,8 @@ export default function AdminModelsPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		getBrandName,
 		getVehicleCount,
 		createModel,
@@ -53,24 +55,28 @@ export default function AdminModelsPage() {
 	const columns: Column<AdminModel>[] = [
 		{
 			header: 'Model',
+			sortKey: 'model',
 			accessor: model => (
 				<span className='font-semibold text-text-main'>{model.name}</span>
 			),
 		},
 		{
 			header: 'Brand',
+			sortKey: 'brand',
 			accessor: model => (
-				<span className='text-text-main'>{getBrandName(model) || '-'}</span>
+				<span className='text-text-main'>{getBrandName(model) || '—'}</span>
 			),
 		},
 		{
 			header: 'Vehicles',
+			sortKey: 'vehicles',
 			accessor: model => (
 				<span className='text-text-main'>{getVehicleCount(model._id)}</span>
 			),
 		},
 		{
 			header: 'Created',
+			sortKey: 'created',
 			accessor: model => (
 				<span className='whitespace-nowrap text-text-muted'>
 					{formatDate(model.createdAt)}
@@ -131,7 +137,6 @@ export default function AdminModelsPage() {
 				</div>
 				<div className='w-full lg:w-56'>
 					<DropdownInput
-						portal
 						label='Brand'
 						options={[{ label: 'All Brands', value: 'all' }, ...brandOptions]}
 						selected={filters.brand}
@@ -141,6 +146,8 @@ export default function AdminModelsPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={models}
 				keyExtractor={model => model._id}

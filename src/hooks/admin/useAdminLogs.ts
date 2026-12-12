@@ -1,8 +1,9 @@
 'use client'
 
 import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
-import api, { BASE_URL } from '@/src/lib/api'
+import api from '@/src/lib/api'
 import { getApiError } from '@/src/lib/errorHandler'
+import { getNextSort, type SortState } from '@/src/lib/tableSort'
 import type {
 	AdminLog,
 	GlobalLog,
@@ -115,6 +116,17 @@ export function useAdminLogs(kind: LogKind) {
 		? limitParam
 		: ADMIN_LIMIT_OPTIONS[0]
 
+	const sortKey = searchParams.get('sort')
+	const sort: SortState | null = sortKey
+		? {
+				key: sortKey,
+				direction: searchParams.get('order') === 'desc' ? 'desc' : 'asc',
+			}
+		: null
+	const sortSignature = sort ? `${sort.key}:${sort.direction}` : ''
+	const isDefaultSort =
+		!sort || (sort.key === 'createdAt' && sort.direction === 'desc')
+
 	const filterKeys = FILTER_KEYS[kind]
 	const filters = useMemo(
 		() =>
@@ -130,18 +142,30 @@ export function useAdminLogs(kind: LogKind) {
 	const [liveLogs, setLiveLogs] = useState<LogEntry[]>([])
 	const [pendingCount, setPendingCount] = useState(0)
 
-	const stateRef = useRef({ page, limit, search, filters })
+	const stateRef = useRef({ page, limit, search, filters, isDefaultSort })
+
 	useEffect(() => {
-		stateRef.current = { page, limit, search, filters }
-	}, [page, limit, search, filters])
+		stateRef.current = { page, limit, search, filters, isDefaultSort }
+	})
 
 	const { data, isLoading, isFetching, error, refetch } = useQuery<LogsPage>({
-		queryKey: ['admin', 'logs', kind, page, limit, search, filtersSignature],
+		queryKey: [
+			'admin',
+			'logs',
+			kind,
+			page,
+			limit,
+			search,
+			filtersSignature,
+			sortSignature,
+		],
 		queryFn: async () => {
 			const params: Record<string, string | number | undefined> = {
 				page,
 				limit,
 				search: search || undefined,
+				sortBy: sort?.key,
+				sortOrder: sort?.direction,
 			}
 			filterKeys.forEach(key => {
 				if (key !== 'range' && filters[key] !== 'all')
@@ -165,7 +189,7 @@ export function useAdminLogs(kind: LogKind) {
 	useEffect(() => {
 		setLiveLogs([])
 		setPendingCount(0)
-	}, [page, limit, search, filtersSignature])
+	}, [page, limit, search, filtersSignature, sortSignature])
 
 	useEffect(() => {
 		if (!isLive) {
@@ -174,32 +198,21 @@ export function useAdminLogs(kind: LogKind) {
 		}
 
 		setConnection('connecting')
-
-		const baseUrl = (api.defaults.baseURL || `${BASE_URL}/api/v1`).replace(
-			/\/+$/,
-			'',
+		const source = new EventSource(
+			`${api.defaults.baseURL ?? ''}/logs/${kind}/stream`,
+			{ withCredentials: true },
 		)
 
-		const source = new EventSource(`${baseUrl}/logs/${kind}/stream`, {
-			withCredentials: true,
-		})
-
-		const handleIncoming = (rawData: string) => {
-			setConnection('open')
+		source.onopen = () => setConnection('open')
+		source.onerror = () => setConnection('connecting')
+		source.addEventListener('log', event => {
 			try {
-				const parsed = JSON.parse(rawData)
-				const unwrapped =
-					parsed?.data && parsed?.type === 'log' ? parsed.data : parsed
-				const log = (
-					unwrapped?.data?._id ? unwrapped.data : unwrapped
-				) as LogEntry
-
-				if (!log?._id) return
-
+				const log = JSON.parse((event as MessageEvent<string>).data) as LogEntry
 				const current = stateRef.current
+
 				if (!matchesFilters(kind, log, current.filters, current.search)) return
 
-				if (current.page !== 1) {
+				if (current.page !== 1 || !current.isDefaultSort) {
 					setPendingCount(count => count + 1)
 					return
 				}
@@ -213,28 +226,7 @@ export function useAdminLogs(kind: LogKind) {
 			} catch {
 				return
 			}
-		}
-
-		source.onopen = () => setConnection('open')
-		source.onerror = () => {
-			if (source.readyState === EventSource.CLOSED) {
-				setConnection('paused')
-			} else {
-				setConnection('connecting')
-			}
-		}
-
-		source.addEventListener('log', event => {
-			handleIncoming((event as MessageEvent<string>).data)
 		})
-
-		source.addEventListener('ping', () => {
-			setConnection('open')
-		})
-
-		source.onmessage = event => {
-			handleIncoming(event.data)
-		}
 
 		return () => source.close()
 	}, [isLive, kind])
@@ -285,6 +277,14 @@ export function useAdminLogs(kind: LogKind) {
 		setPage: (value: number) =>
 			setParams({ page: value > 1 ? String(value) : null }, false),
 		setLimit: (value: number) => setParams({ limit: String(value) }),
+		sort,
+		setSort: (key: string) => {
+			const next = getNextSort(sort, key)
+			setParams({
+				sort: next?.key ?? null,
+				order: next?.direction === 'desc' ? 'desc' : null,
+			})
+		},
 		resetFilters: () =>
 			setParams({
 				search: null,

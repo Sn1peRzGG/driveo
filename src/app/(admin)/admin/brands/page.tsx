@@ -1,5 +1,12 @@
 'use client'
 
+import Pagination from '@/src/components/ui/Pagination'
+import { useAdminBrands } from '@/src/hooks/admin/useAdminBrands'
+import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
+import { formatDate } from '@/src/lib/format'
+import type { AdminBrand } from '@/src/types/adminCatalog'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import AdminButton from '../_components/AdminButton'
 import AdminPageHeader from '../_components/AdminPageHeader'
 import AdminSearchInput from '../_components/AdminSearchInput'
@@ -8,13 +15,6 @@ import AdminToolbar from '../_components/AdminToolbar'
 import BrandFormModal from '../_components/BrandFormModal'
 import ConfirmDialog from '../_components/ConfirmDialog'
 import RowActions from '../_components/RowActions'
-import Pagination from '@/src/components/ui/Pagination'
-import { useAdminBrands } from '@/src/hooks/admin/useAdminBrands'
-import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
-import { formatDate } from '@/src/lib/format'
-import type { AdminBrand } from '@/src/types/adminCatalog'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 
 export default function AdminBrandsPage() {
 	const {
@@ -32,6 +32,8 @@ export default function AdminBrandsPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		getStats,
 		createBrand,
 		updateBrand,
@@ -48,24 +50,28 @@ export default function AdminBrandsPage() {
 	const columns: Column<AdminBrand>[] = [
 		{
 			header: 'Brand',
+			sortKey: 'brand',
 			accessor: brand => (
 				<span className='font-semibold text-text-main'>{brand.name}</span>
 			),
 		},
 		{
 			header: 'Models',
+			sortKey: 'models',
 			accessor: brand => (
 				<span className='text-text-main'>{getStats(brand._id).models}</span>
 			),
 		},
 		{
 			header: 'Vehicles',
+			sortKey: 'vehicles',
 			accessor: brand => (
 				<span className='text-text-main'>{getStats(brand._id).vehicles}</span>
 			),
 		},
 		{
 			header: 'Created',
+			sortKey: 'created',
 			accessor: brand => (
 				<span className='whitespace-nowrap text-text-muted'>
 					{formatDate(brand.createdAt)}
@@ -130,6 +136,8 @@ export default function AdminBrandsPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={brands}
 				keyExtractor={brand => brand._id}

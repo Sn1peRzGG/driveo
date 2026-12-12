@@ -34,6 +34,12 @@ export function useAdminContacts() {
 
 	const table = useAdminTable<AdminContact>({
 		items: contacts,
+		sorters: {
+			received: contact => new Date(contact.createdAt),
+			from: contact => contact.name,
+			subject: contact => contact.subject,
+			message: contact => contact.message,
+		},
 		getSearchText: contact =>
 			`${contact._id} ${contact.name} ${contact.email} ${contact.subject} ${contact.message}`,
 	})
@@ -51,6 +57,8 @@ export function useAdminContacts() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		isLoading,
 		isFetching,
 		refresh: refetch,

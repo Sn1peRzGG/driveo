@@ -1,72 +1,64 @@
 'use client'
 
-import DropdownInput from '@/src/components/ui/DropdownInput'
-import {
-	type AdminOneWayFee,
-	type OneWayFeeFormValues,
-} from '@/src/hooks/admin/useAdminOneWayFees'
+import DropdownInput, {
+	type DropdownOption,
+} from '@/src/components/ui/DropdownInput'
+import type { OneWayFeeFormValues } from '@/src/hooks/admin/useAdminOneWayFees'
+import type { AdminOneWayFee } from '@/src/types/adminCatalog'
 import { ArrowRightLeft } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import AdminButton from './AdminButton'
 import AdminField, { adminInputClass } from './AdminField'
 import AdminModal from './AdminModal'
 
-interface LookupItem {
-	_id: string
-	name: string
-}
-
 interface OneWayFeeFormModalProps {
 	isOpen: boolean
 	onClose: () => void
 	onSubmit: (values: OneWayFeeFormValues) => void
+	cityOptions: DropdownOption[]
 	fee?: AdminOneWayFee | null
-	cities: LookupItem[]
 	isLoading?: boolean
 }
-
-const buildInitialState = (
-	fee?: AdminOneWayFee | null,
-): OneWayFeeFormValues => ({
-	originCity: fee?.originCity?._id ?? '',
-	destinationCity: fee?.destinationCity?._id ?? '',
-	fee: fee ? String(fee.fee) : '',
-})
-
-const toOptions = (items: LookupItem[]) =>
-	items.map(item => ({ label: item.name, value: item._id }))
 
 export default function OneWayFeeFormModal({
 	isOpen,
 	onClose,
 	onSubmit,
+	cityOptions,
 	fee,
-	cities,
 	isLoading = false,
 }: OneWayFeeFormModalProps) {
-	const [form, setForm] = useState<OneWayFeeFormValues>(() =>
-		buildInitialState(fee),
-	)
+	const [originCity, setOriginCity] = useState('')
+	const [destinationCity, setDestinationCity] = useState('')
+	const [amount, setAmount] = useState('')
+	const [bothWays, setBothWays] = useState(true)
 
 	useEffect(() => {
-		if (isOpen) setForm(buildInitialState(fee))
+		if (!isOpen) return
+		setOriginCity(fee?.originCity?._id ?? '')
+		setDestinationCity(fee?.destinationCity?._id ?? '')
+		setAmount(fee ? String(fee.fee) : '')
+		setBothWays(true)
 	}, [isOpen, fee])
 
-	const setField = <K extends keyof OneWayFeeFormValues>(
-		key: K,
-		value: OneWayFeeFormValues[K],
-	) => setForm(prev => ({ ...prev, [key]: value }))
-
+	const parsedAmount = Number(amount)
 	const isValid =
-		!!form.originCity &&
-		!!form.destinationCity &&
-		form.originCity !== form.destinationCity &&
-		Number(form.fee) >= 0
+		amount.trim() !== '' &&
+		parsedAmount >= 0 &&
+		!!originCity &&
+		!!destinationCity &&
+		originCity !== destinationCity &&
+		(!fee || parsedAmount !== fee.fee)
 
 	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
-		onSubmit(form)
+		onSubmit({
+			originCity,
+			destinationCity,
+			fee: parsedAmount,
+			bothWays: !fee && bothWays,
+		})
 	}
 
 	return (
@@ -103,10 +95,10 @@ export default function OneWayFeeFormModal({
 					<DropdownInput
 						portal
 						label='Origin city'
-						options={toOptions(cities)}
-						selected={form.originCity}
-						disabled={isLoading}
-						onSelect={value => setField('originCity', value)}
+						options={cityOptions}
+						selected={originCity}
+						disabled={isLoading || !!fee}
+						onSelect={setOriginCity}
 					/>
 				</AdminField>
 
@@ -114,10 +106,10 @@ export default function OneWayFeeFormModal({
 					<DropdownInput
 						portal
 						label='Destination city'
-						options={toOptions(cities)}
-						selected={form.destinationCity}
-						disabled={isLoading}
-						onSelect={value => setField('destinationCity', value)}
+						options={cityOptions.filter(option => option.value !== originCity)}
+						selected={destinationCity}
+						disabled={isLoading || !!fee}
+						onSelect={setDestinationCity}
 					/>
 				</AdminField>
 
@@ -127,11 +119,35 @@ export default function OneWayFeeFormModal({
 						min={0}
 						step='0.01'
 						className={adminInputClass}
-						value={form.fee}
+						value={amount}
 						disabled={isLoading}
-						onChange={event => setField('fee', event.target.value)}
+						placeholder='0.00'
+						onChange={event => setAmount(event.target.value)}
 					/>
 				</AdminField>
+
+				{fee ? (
+					<p className='text-xs text-text-subtle'>
+						The route is fixed. To change the cities, delete this fee and add a
+						new one.
+					</p>
+				) : (
+					<>
+						<label className='flex cursor-pointer items-center gap-2.5 text-sm text-text-main'>
+							<input
+								type='checkbox'
+								checked={bothWays}
+								disabled={isLoading}
+								onChange={event => setBothWays(event.target.checked)}
+								className='h-4 w-4 accent-primary'
+							/>
+							Also add the reverse route with the same fee
+						</label>
+						<p className='text-xs text-text-subtle'>
+							If the route already exists, its fee is overwritten.
+						</p>
+					</>
+				)}
 			</div>
 		</AdminModal>
 	)

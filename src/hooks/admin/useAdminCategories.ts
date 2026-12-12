@@ -48,6 +48,11 @@ export function useAdminCategories() {
 
 	const table = useAdminTable<AdminCategory>({
 		items: categories,
+		sorters: {
+			category: category => category.name,
+			vehicles: category => category.count,
+			created: category => new Date(category.createdAt),
+		},
 		getSearchText: category => `${category._id} ${category.name}`,
 	})
 
@@ -113,6 +118,8 @@ export function useAdminCategories() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		isLoading,
 		isSaving: createMutation.isPending || updateMutation.isPending,
 		isDeleting: deleteMutation.isPending,

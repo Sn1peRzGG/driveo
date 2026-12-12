@@ -12,8 +12,7 @@ import {
 } from '@/src/hooks/admin/useAdminVehicles'
 import { BASE_URL } from '@/src/lib/api'
 import { formatCurrency } from '@/src/lib/format'
-import { Car, Eye, Pencil, Plus, Power, RotateCcw, Trash2 } from 'lucide-react'
-import Image from 'next/image'
+import { Car, Eye, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ToggleBadge } from '../_components/AdminBadges'
 import AdminButton from '../_components/AdminButton'
@@ -25,6 +24,7 @@ import ConfirmDialog from '../_components/ConfirmDialog'
 import DetailsModal, { type DetailItem } from '../_components/DetailsModal'
 import RowActions from '../_components/RowActions'
 import VehicleFormModal from '../_components/VehicleFormModal'
+import Image from 'next/image'
 
 const AVAILABILITY_OPTIONS = [
 	{ label: 'All Statuses', value: 'all' },
@@ -100,17 +100,17 @@ export default function AdminVehiclesPage() {
 		isSaving,
 		isTogglingAvailability,
 		isDeleting,
-		isRestoring,
 		setSearch,
 		setFilter,
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		createVehicle,
 		updateVehicle,
 		setAvailability,
 		deleteVehicle,
-		restoreVehicle,
 	} = useAdminVehicles()
 
 	const [formTarget, setFormTarget] = useState<AdminVehicle | 'create' | null>(
@@ -125,6 +125,7 @@ export default function AdminVehiclesPage() {
 	const columns: Column<AdminVehicle>[] = [
 		{
 			header: 'Vehicle',
+			sortKey: 'vehicle',
 			accessor: vehicle => (
 				<div className='flex items-center gap-3'>
 					<VehicleThumb vehicle={vehicle} />
@@ -139,18 +140,21 @@ export default function AdminVehiclesPage() {
 		},
 		{
 			header: 'Category',
+			sortKey: 'category',
 			accessor: vehicle => (
-				<span className='text-text-main'>{vehicle.category?.name ?? '-'}</span>
+				<span className='text-text-main'>{vehicle.category?.name ?? '—'}</span>
 			),
 		},
 		{
 			header: 'City',
+			sortKey: 'city',
 			accessor: vehicle => (
-				<span className='text-text-main'>{vehicle.city?.name ?? '-'}</span>
+				<span className='text-text-main'>{vehicle.city?.name ?? '—'}</span>
 			),
 		},
 		{
 			header: 'Specs',
+			sortKey: 'seats',
 			accessor: vehicle => (
 				<div className='whitespace-nowrap'>
 					<p className='text-text-main'>
@@ -165,6 +169,7 @@ export default function AdminVehiclesPage() {
 		},
 		{
 			header: 'Price',
+			sortKey: 'price',
 			accessor: vehicle => (
 				<div className='whitespace-nowrap'>
 					<p className='font-semibold text-text-main'>
@@ -176,6 +181,7 @@ export default function AdminVehiclesPage() {
 		},
 		{
 			header: 'Status',
+			sortKey: 'status',
 			accessor: vehicle => (
 				<ToggleBadge
 					value={vehicle.isAvailable}
@@ -208,24 +214,12 @@ export default function AdminVehiclesPage() {
 							disabled: isTogglingAvailability,
 							onClick: () => setAvailability(vehicle._id, !vehicle.isAvailable),
 						},
-						...(vehicle.isDeleted
-							? [
-									{
-										label: 'Restore vehicle',
-										icon: RotateCcw,
-										disabled: isRestoring,
-										onClick: () => restoreVehicle(vehicle._id),
-									},
-								]
-							: [
-									{
-										label: 'Delete vehicle',
-										icon: Trash2,
-										variant: 'danger' as const,
-										disabled: isDeleting,
-										onClick: () => setDeleteTarget(vehicle),
-									},
-								]),
+						{
+							label: 'Delete vehicle',
+							icon: Trash2,
+							variant: 'danger',
+							onClick: () => setDeleteTarget(vehicle),
+						},
 					]}
 				/>
 			),
@@ -259,7 +253,6 @@ export default function AdminVehiclesPage() {
 				<div className='grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto'>
 					<div className='lg:w-44'>
 						<DropdownInput
-							portal
 							label='Brand'
 							options={[
 								{ label: 'All Brands', value: 'all' },
@@ -271,7 +264,6 @@ export default function AdminVehiclesPage() {
 					</div>
 					<div className='lg:w-44'>
 						<DropdownInput
-							portal
 							label='Category'
 							options={[
 								{ label: 'All Categories', value: 'all' },
@@ -283,7 +275,6 @@ export default function AdminVehiclesPage() {
 					</div>
 					<div className='lg:w-44'>
 						<DropdownInput
-							portal
 							label='City'
 							options={[
 								{ label: 'All Cities', value: 'all' },
@@ -295,7 +286,6 @@ export default function AdminVehiclesPage() {
 					</div>
 					<div className='lg:w-44'>
 						<DropdownInput
-							portal
 							label='Status'
 							options={AVAILABILITY_OPTIONS}
 							selected={filters.availability}
@@ -306,6 +296,8 @@ export default function AdminVehiclesPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={vehicles}
 				keyExtractor={vehicle => vehicle._id}

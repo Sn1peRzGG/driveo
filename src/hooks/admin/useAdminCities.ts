@@ -3,22 +3,16 @@
 import { useAdminTable } from '@/src/hooks/admin/useAdminTable'
 import api from '@/src/lib/api'
 import { getApiError } from '@/src/lib/errorHandler'
+import { AdminCity, AdminOneWayFee } from '@/src/types/adminCatalog'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import toast from 'react-hot-toast'
 
-export interface AdminCity {
-	_id: string
-	name: string
-	createdAt?: string
-}
-
-export interface CityFormValues {
-	name: string
+interface VehicleCityRef {
+	city?: { _id: string } | null
 }
 
 const QUERY_KEY = ['admin', 'cities']
-const LOOKUP_KEY = ['admin', 'lookups', 'cities']
 
 export function useAdminCities() {
 	const queryClient = useQueryClient()
@@ -29,29 +23,56 @@ export function useAdminCities() {
 		error,
 	} = useQuery<AdminCity[]>({
 		queryKey: QUERY_KEY,
-		queryFn: async () => {
-			const res = await api.get('/cities')
-			return res.data.data ?? res.data
-		},
+		queryFn: async () => (await api.get('/cities')).data.data,
+	})
+
+	const { data: vehicles = [] } = useQuery<VehicleCityRef[]>({
+		queryKey: ['admin', 'vehicles'],
+		queryFn: async () => (await api.get('/vehicles')).data.data,
+	})
+
+	const { data: fees = [] } = useQuery<AdminOneWayFee[]>({
+		queryKey: ['admin', 'one-way-fees'],
+		queryFn: async () => (await api.get('/one-way-fees')).data.data,
 	})
 
 	useEffect(() => {
 		if (error) toast.error(getApiError(error))
 	}, [error])
 
+	const stats = useMemo(() => {
+		const result = new Map<string, { vehicles: number; routes: number }>()
+		const entry = (id: string) => {
+			if (!result.has(id)) result.set(id, { vehicles: 0, routes: 0 })
+			return result.get(id)!
+		}
+		vehicles.forEach(vehicle => {
+			if (vehicle.city?._id) entry(vehicle.city._id).vehicles += 1
+		})
+		fees.forEach(fee => {
+			if (fee.originCity) entry(fee.originCity._id).routes += 1
+			if (fee.destinationCity) entry(fee.destinationCity._id).routes += 1
+		})
+		return result
+	}, [vehicles, fees])
+
 	const table = useAdminTable<AdminCity>({
 		items: cities,
-		getSearchText: city => [city._id, city.name].filter(Boolean).join(' '),
+		sorters: {
+			city: city => city.name,
+			vehicles: city => stats.get(city._id)?.vehicles ?? 0,
+			routes: city => stats.get(city._id)?.routes ?? 0,
+			created: city => new Date(city.createdAt),
+		},
+		getSearchText: city => `${city._id} ${city.name}`,
 	})
 
-	const invalidate = () => {
-		queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-		queryClient.invalidateQueries({ queryKey: LOOKUP_KEY })
-	}
+	const invalidate = () =>
+		queryClient.invalidateQueries({ queryKey: ['admin'] })
 
 	const createMutation = useMutation({
-		mutationFn: async (values: CityFormValues) =>
-			(await api.post('/cities', { name: values.name.trim() })).data,
+		mutationFn: async (name: string) =>
+			(await api.post('/cities', { name })).data.data,
 		onSuccess: () => {
 			toast.success('City created')
 			invalidate()
@@ -60,13 +81,8 @@ export function useAdminCities() {
 	})
 
 	const updateMutation = useMutation({
-		mutationFn: async ({
-			id,
-			values,
-		}: {
-			id: string
-			values: CityFormValues
-		}) => (await api.patch(`/cities/${id}`, { name: values.name.trim() })).data,
+		mutationFn: async ({ id, name }: { id: string; name: string }) =>
+			(await api.patch(`/cities/${id}`, { name })).data.data,
 		onSuccess: () => {
 			toast.success('City updated')
 			invalidate()
@@ -96,13 +112,17 @@ export function useAdminCities() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
+		getStats: (cityId: string) =>
+			stats.get(cityId) ?? { vehicles: 0, routes: 0 },
 		isLoading,
 		isSaving: createMutation.isPending || updateMutation.isPending,
 		isDeleting: deleteMutation.isPending,
-		createCity: (values: CityFormValues, onSuccess?: () => void) =>
-			createMutation.mutate(values, { onSuccess }),
-		updateCity: (id: string, values: CityFormValues, onSuccess?: () => void) =>
-			updateMutation.mutate({ id, values }, { onSuccess }),
+		createCity: (name: string, onSuccess?: () => void) =>
+			createMutation.mutate(name, { onSuccess }),
+		updateCity: (id: string, name: string, onSuccess?: () => void) =>
+			updateMutation.mutate({ id, name }, { onSuccess }),
 		deleteCity: (id: string, onSuccess?: () => void) =>
 			deleteMutation.mutate(id, { onSuccess }),
 	}

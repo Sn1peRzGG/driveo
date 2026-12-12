@@ -1,4 +1,4 @@
-export const PHONE_E164_REGEX = /^\+[1-9]\d{9,14}$/
+const PHONE_E164_REGEX = /^\+[1-9]\d{9,14}$/
 
 export function normalizePhoneNumber(raw: string): string {
 	if (!raw) return ''
@@ -14,7 +14,7 @@ export function normalizePhoneNumber(raw: string): string {
 	return digitsOnly ? `+${digitsOnly}` : ''
 }
 
-export function isValidPhoneNumber(raw: string): boolean {
+function isValidPhoneNumber(raw: string): boolean {
 	const normalized = normalizePhoneNumber(raw)
 	return PHONE_E164_REGEX.test(normalized)
 }

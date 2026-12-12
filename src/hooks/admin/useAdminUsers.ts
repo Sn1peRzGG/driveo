@@ -50,6 +50,14 @@ export const USER_ROLES: UserRole[] = [
 	'USER',
 ]
 
+const USER_ROLE_ORDER: UserRole[] = [
+	'USER',
+	'ADMIN',
+	'FLEET_ADMIN',
+	'SYSADMIN',
+	'OWNER',
+]
+
 export const getUserFullName = (user: AdminUser) =>
 	`${user.firstName} ${user.lastName}`.trim()
 
@@ -90,6 +98,13 @@ export function useAdminUsers(currentUser?: CurrentUser | null) {
 
 	const table = useAdminTable<AdminUser>({
 		items: users,
+		sorters: {
+			user: user => getUserFullName(user),
+			phone: user => user.phoneNumber,
+			city: user => user.city,
+			role: user => USER_ROLE_ORDER.indexOf(user.role),
+			registered: user => new Date(user.createdAt),
+		},
 		getSearchText: user =>
 			[
 				user._id,
@@ -181,6 +196,8 @@ export function useAdminUsers(currentUser?: CurrentUser | null) {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		roleCounts,
 		permissions,
 		isLoading,

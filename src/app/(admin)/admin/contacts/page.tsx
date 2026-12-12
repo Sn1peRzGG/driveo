@@ -55,6 +55,8 @@ export default function AdminContactsPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		refresh,
 	} = useAdminContacts()
 
@@ -63,6 +65,7 @@ export default function AdminContactsPage() {
 	const columns: Column<AdminContact>[] = [
 		{
 			header: 'Received',
+			sortKey: 'received',
 			accessor: contact => (
 				<span className='whitespace-nowrap text-text-muted'>
 					{formatDateTime(contact.createdAt)}
@@ -71,6 +74,7 @@ export default function AdminContactsPage() {
 		},
 		{
 			header: 'From',
+			sortKey: 'from',
 			accessor: contact => (
 				<div className='min-w-0'>
 					<p className='truncate font-semibold text-text-main'>
@@ -82,12 +86,14 @@ export default function AdminContactsPage() {
 		},
 		{
 			header: 'Subject',
+			sortKey: 'subject',
 			accessor: contact => (
 				<span className='text-text-main'>{contact.subject}</span>
 			),
 		},
 		{
 			header: 'Message',
+			sortKey: 'message',
 			accessor: contact => (
 				<p
 					className='max-w-md truncate text-text-muted'
@@ -120,6 +126,20 @@ export default function AdminContactsPage() {
 				title='Contacts'
 				description='Messages sent through the website contact form.'
 				total={total}
+				actions={
+					<AdminButton
+						variant='secondary'
+						icon={
+							<RefreshCw
+								size={14}
+								className={isFetching ? 'animate-spin' : ''}
+							/>
+						}
+						onClick={() => refresh()}
+					>
+						Refresh
+					</AdminButton>
+				}
 			/>
 
 			<AdminToolbar onReset={resetFilters} canReset={hasActiveFilters}>
@@ -133,6 +153,8 @@ export default function AdminContactsPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={contacts}
 				keyExtractor={contact => contact._id}

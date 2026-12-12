@@ -5,19 +5,17 @@ import {
 	PROMO_TYPE_OPTIONS,
 	type AdminPromoCode,
 	type PromoCodeFormValues,
-	type PromoCodeLookups,
 	type PromoCodeType,
 } from '@/src/hooks/admin/useAdminPromoCodes'
-import { type LookupItem } from '@/src/hooks/admin/useAdminVehicles'
 import { Ticket } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import AdminButton from './AdminButton'
 import AdminField, { adminInputClass } from './AdminField'
 import AdminModal from './AdminModal'
 
-interface FormState extends PromoCodeFormValues {
-	brand: string
-	model: string
+interface SelectOption {
+	label: string
+	value: string
 }
 
 interface PromoCodeFormModalProps {
@@ -25,8 +23,7 @@ interface PromoCodeFormModalProps {
 	onClose: () => void
 	onSubmit: (values: PromoCodeFormValues) => void
 	promoCode?: AdminPromoCode | null
-	lookups: PromoCodeLookups
-	allVehicles?: { _id: string; brand?: any; model?: any }[]
+	vehicleOptions: SelectOption[]
 	isLoading?: boolean
 }
 
@@ -35,53 +32,23 @@ const formatDateForInput = (dateStr?: string) => {
 	return new Date(dateStr).toISOString().split('T')[0]
 }
 
-const getBrandId = (brand: LookupItem['brand']) =>
-	(brand && typeof brand === 'object' ? brand._id : brand) || ''
-
-const toOptions = (items: LookupItem[]) =>
-	items.map(item => ({ label: item.name, value: item._id }))
-
 const buildInitialState = (
 	promo?: AdminPromoCode | null,
-	vehicles: { _id: string; brand?: any; model?: any }[] = [],
-): FormState => {
+): PromoCodeFormValues => {
 	const vehicleRef = promo?.vehicle
 	const vehicleId =
 		vehicleRef && typeof vehicleRef === 'object'
 			? vehicleRef._id
 			: (vehicleRef ?? '')
 
-	const foundVehicle = vehicles.find(v => v._id === vehicleId)
-	const brandId = foundVehicle
-		? typeof foundVehicle.brand === 'object'
-			? foundVehicle.brand._id
-			: foundVehicle.brand
-		: vehicleRef && typeof vehicleRef === 'object' && vehicleRef.brand
-			? typeof vehicleRef.brand === 'object'
-				? vehicleRef.brand._id
-				: vehicleRef.brand
-			: ''
-
-	const modelId = foundVehicle
-		? typeof foundVehicle.model === 'object'
-			? foundVehicle.model._id
-			: foundVehicle.model
-		: vehicleRef && typeof vehicleRef === 'object' && vehicleRef.model
-			? typeof vehicleRef.model === 'object'
-				? vehicleRef.model._id
-				: vehicleRef.model
-			: ''
-
 	return {
 		code: promo?.code ?? '',
 		type: promo?.type ?? 'GLOBAL',
 		vehicle: vehicleId,
-		brand: brandId ?? '',
-		model: modelId ?? '',
-		discountPercentage: promo ? String(promo.discountPercentage) : '',
+		discountPercentage: promo?.discountPercentage ?? 0,
 		startDate: formatDateForInput(promo?.startDate),
 		endDate: formatDateForInput(promo?.endDate),
-		usageLimit: promo ? String(promo.usageLimit) : '0',
+		usageLimit: promo?.usageLimit ?? 0,
 	}
 }
 
@@ -90,41 +57,35 @@ export default function PromoCodeFormModal({
 	onClose,
 	onSubmit,
 	promoCode,
-	lookups,
-	allVehicles = [],
+	vehicleOptions,
 	isLoading = false,
 }: PromoCodeFormModalProps) {
-	const [form, setForm] = useState<FormState>(() =>
-		buildInitialState(promoCode, allVehicles),
+	const [form, setForm] = useState<PromoCodeFormValues>(() =>
+		buildInitialState(promoCode),
+	)
+	const [discountInput, setDiscountInput] = useState<string>(
+		promoCode ? String(promoCode.discountPercentage) : '',
+	)
+	const [usageLimitInput, setUsageLimitInput] = useState<string>(
+		promoCode ? String(promoCode.usageLimit) : '0',
 	)
 
 	useEffect(() => {
-		if (isOpen) setForm(buildInitialState(promoCode, allVehicles))
-	}, [isOpen, promoCode, allVehicles])
-
-	const setField = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-		setForm(prev => ({ ...prev, [key]: value }))
-
-	const modelOptions = toOptions(
-		lookups.models.filter(item => {
-			const brandId = getBrandId(item.brand)
-			return !brandId || brandId === form.brand
-		}),
-	)
-
-	const handleModelSelect = (modelId: string) => {
-		setField('model', modelId)
-		const matchedVehicle = allVehicles.find(v => {
-			const bId = typeof v.brand === 'object' ? v.brand?._id : v.brand
-			const mId = typeof v.model === 'object' ? v.model?._id : v.model
-			return bId === form.brand && mId === modelId
-		})
-		if (matchedVehicle) {
-			setField('vehicle', matchedVehicle._id)
+		if (isOpen) {
+			setForm(buildInitialState(promoCode))
+			setDiscountInput(promoCode ? String(promoCode.discountPercentage) : '')
+			setUsageLimitInput(promoCode ? String(promoCode.usageLimit) : '0')
 		}
-	}
+	}, [isOpen, promoCode])
 
-	const discount = Number(form.discountPercentage)
+	const setField = <K extends keyof PromoCodeFormValues>(
+		key: K,
+		value: PromoCodeFormValues[K],
+	) => setForm(prev => ({ ...prev, [key]: value }))
+
+	const discount = Number(discountInput)
+	const usageLimitNum = Number(usageLimitInput)
+
 	const isValid =
 		!!form.code.trim() &&
 		discount > 0 &&
@@ -132,14 +93,20 @@ export default function PromoCodeFormModal({
 		!!form.startDate &&
 		!!form.endDate &&
 		new Date(form.startDate) <= new Date(form.endDate) &&
-		Number(form.usageLimit) >= 0 &&
+		Number.isFinite(usageLimitNum) &&
+		usageLimitNum >= 0 &&
 		(form.type === 'GLOBAL' || !!form.vehicle)
 
 	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
-		const { brand, model, ...values } = form
-		onSubmit(values)
+		onSubmit({
+			...form,
+			code: form.code.trim().toUpperCase(),
+			vehicle: form.type === 'GLOBAL' ? undefined : form.vehicle,
+			discountPercentage: discount,
+			usageLimit: usageLimitNum,
+		})
 	}
 
 	return (
@@ -191,12 +158,10 @@ export default function PromoCodeFormModal({
 						min={1}
 						max={100}
 						className={adminInputClass}
-						value={form.discountPercentage}
+						value={discountInput}
 						disabled={isLoading}
 						placeholder='15'
-						onChange={event =>
-							setField('discountPercentage', event.target.value)
-						}
+						onChange={event => setDiscountInput(event.target.value)}
 					/>
 				</AdminField>
 
@@ -212,8 +177,6 @@ export default function PromoCodeFormModal({
 								...prev,
 								type: value as PromoCodeType,
 								vehicle: value === 'GLOBAL' ? '' : prev.vehicle,
-								brand: '',
-								model: '',
 							}))
 						}
 					/>
@@ -224,43 +187,25 @@ export default function PromoCodeFormModal({
 						type='number'
 						min={0}
 						className={adminInputClass}
-						value={form.usageLimit}
+						value={usageLimitInput}
 						disabled={isLoading}
-						onChange={event => setField('usageLimit', event.target.value)}
+						onChange={event => setUsageLimitInput(event.target.value)}
 					/>
 				</AdminField>
 
 				{form.type === 'PER_VEHICLE' && (
-					<>
-						<AdminField label='Brand' required as='div'>
+					<div className='sm:col-span-2'>
+						<AdminField label='Vehicle' required as='div'>
 							<DropdownInput
 								portal
-								label='Brand'
-								options={toOptions(lookups.brands)}
-								selected={form.brand}
+								label='Vehicle'
+								options={vehicleOptions}
+								selected={form.vehicle ?? ''}
 								disabled={isLoading}
-								onSelect={value =>
-									setForm(prev => ({
-										...prev,
-										brand: value,
-										model: '',
-										vehicle: '',
-									}))
-								}
+								onSelect={value => setField('vehicle', value)}
 							/>
 						</AdminField>
-
-						<AdminField label='Model' required as='div'>
-							<DropdownInput
-								portal
-								label='Model'
-								options={modelOptions}
-								selected={form.model}
-								disabled={isLoading || !form.brand}
-								onSelect={handleModelSelect}
-							/>
-						</AdminField>
-					</>
+					</div>
 				)}
 
 				<AdminField label='Start date' required>

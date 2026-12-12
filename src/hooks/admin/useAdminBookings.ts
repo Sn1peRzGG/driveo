@@ -100,6 +100,15 @@ export function useAdminBookings() {
 
 	const table = useAdminTable<AdminBooking>({
 		items: bookings,
+		sorters: {
+			created: booking => new Date(booking.createdAt),
+			customer: booking => getBookingCustomerName(booking),
+			vehicle: booking => getBookingVehicleName(booking),
+			period: booking => new Date(booking.startDate),
+			route: booking => booking.pickupCity?.name,
+			total: booking => booking.totalPrice,
+			status: booking => BOOKING_STATUSES.indexOf(booking.status),
+		},
 		getSearchText: booking => {
 			const user = getBookingUser(booking)
 			return [
@@ -180,6 +189,8 @@ export function useAdminBookings() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		statusCounts,
 		cityOptions,
 		isLoading,

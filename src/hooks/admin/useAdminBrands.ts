@@ -62,6 +62,12 @@ export function useAdminBrands() {
 
 	const table = useAdminTable<AdminBrand>({
 		items: brands,
+		sorters: {
+			brand: brand => brand.name,
+			models: brand => stats.get(brand._id)?.models ?? 0,
+			vehicles: brand => stats.get(brand._id)?.vehicles ?? 0,
+			created: brand => new Date(brand.createdAt),
+		},
 		getSearchText: brand => `${brand._id} ${brand.name}`,
 	})
 
@@ -110,6 +116,8 @@ export function useAdminBrands() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		getStats: (brandId: string) =>
 			stats.get(brandId) ?? { models: 0, vehicles: 0 },
 		isLoading,

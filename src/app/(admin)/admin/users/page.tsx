@@ -64,6 +64,8 @@ export default function AdminUsersPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
 		updateUser,
 		changeRole,
 		deleteUser,
@@ -86,6 +88,7 @@ export default function AdminUsersPage() {
 	const columns: Column<AdminUser>[] = [
 		{
 			header: 'User',
+			sortKey: 'user',
 			accessor: user => (
 				<div className='flex items-center gap-3'>
 					<UserAvatar name={getUserFullName(user)} src={user.avatarUrl} />
@@ -107,6 +110,7 @@ export default function AdminUsersPage() {
 		},
 		{
 			header: 'Phone',
+			sortKey: 'phone',
 			accessor: user => (
 				<span className='whitespace-nowrap text-text-main'>
 					{user.phoneNumber}
@@ -115,13 +119,19 @@ export default function AdminUsersPage() {
 		},
 		{
 			header: 'City',
+			sortKey: 'city',
 			accessor: user => (
-				<span className='text-text-main'>{user.city || '-'}</span>
+				<span className='text-text-main'>{user.city || '—'}</span>
 			),
 		},
-		{ header: 'Role', accessor: user => <RoleBadge role={user.role} /> },
+		{
+			header: 'Role',
+			sortKey: 'role',
+			accessor: user => <RoleBadge role={user.role} />,
+		},
 		{
 			header: 'Registered',
+			sortKey: 'registered',
 			accessor: user => (
 				<span className='whitespace-nowrap text-text-muted'>
 					{formatDate(user.createdAt)}
@@ -189,6 +199,8 @@ export default function AdminUsersPage() {
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={users}
 				keyExtractor={user => user._id}

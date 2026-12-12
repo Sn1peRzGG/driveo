@@ -1,56 +1,54 @@
 'use client'
 
-import {
-	type AdminCity,
-	type CityFormValues,
-} from '@/src/hooks/admin/useAdminCities'
-import { MapPin } from 'lucide-react'
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react'
 import AdminButton from './AdminButton'
 import AdminField, { adminInputClass } from './AdminField'
 import AdminModal from './AdminModal'
 
-interface CityFormModalProps {
+interface NameFormModalProps {
 	isOpen: boolean
 	onClose: () => void
-	onSubmit: (values: CityFormValues) => void
-	city?: AdminCity | null
+	onSubmit: (name: string) => void
+	title: string
+	submitText: string
+	icon: ReactNode
+	placeholder?: string
+	initialName?: string
 	isLoading?: boolean
 }
 
-const buildInitialState = (city?: AdminCity | null): CityFormValues => ({
-	name: city?.name ?? '',
-})
-
-export default function CityFormModal({
+export default function NameFormModal({
 	isOpen,
 	onClose,
 	onSubmit,
-	city,
+	title,
+	submitText,
+	icon,
+	placeholder,
+	initialName = '',
 	isLoading = false,
-}: CityFormModalProps) {
-	const [form, setForm] = useState<CityFormValues>(() =>
-		buildInitialState(city),
-	)
+}: NameFormModalProps) {
+	const [name, setName] = useState('')
 
 	useEffect(() => {
-		if (isOpen) setForm(buildInitialState(city))
-	}, [isOpen, city])
+		if (isOpen) setName(initialName)
+	}, [isOpen, initialName])
 
-	const isValid = !!form.name.trim()
+	const trimmed = name.trim()
+	const isValid = trimmed.length >= 2 && trimmed !== initialName
 
 	const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!isValid || isLoading) return
-		onSubmit({ name: form.name.trim() })
+		onSubmit(trimmed)
 	}
 
 	return (
 		<AdminModal
 			isOpen={isOpen}
 			onClose={onClose}
-			title={city ? 'Edit city' : 'Add city'}
-			icon={<MapPin size={20} />}
+			title={title}
+			icon={icon}
 			size='sm'
 			isLoading={isLoading}
 			onSubmit={handleSubmit}
@@ -69,19 +67,19 @@ export default function CityFormModal({
 						disabled={!isValid}
 						className='min-w-28'
 					>
-						{city ? 'Save changes' : 'Create city'}
+						{submitText}
 					</AdminButton>
 				</>
 			}
 		>
-			<AdminField label='City name' required>
+			<AdminField label='Name' required>
 				<input
 					type='text'
 					className={adminInputClass}
-					value={form.name}
+					value={name}
 					disabled={isLoading}
-					placeholder='Berlin'
-					onChange={event => setForm({ name: event.target.value })}
+					placeholder={placeholder}
+					onChange={event => setName(event.target.value)}
 				/>
 			</AdminField>
 		</AdminModal>

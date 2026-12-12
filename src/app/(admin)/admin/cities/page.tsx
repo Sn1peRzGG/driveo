@@ -1,20 +1,19 @@
 'use client'
 
 import Pagination from '@/src/components/ui/Pagination'
-import {
-	useAdminCities,
-	type AdminCity,
-} from '@/src/hooks/admin/useAdminCities'
+import { useAdminCities } from '@/src/hooks/admin/useAdminCities'
 import { ADMIN_LIMIT_OPTIONS } from '@/src/hooks/admin/useAdminTable'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { formatDate } from '@/src/lib/format'
+import type { AdminCity } from '@/src/types/adminCatalog'
+import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import AdminButton from '../_components/AdminButton'
 import AdminPageHeader from '../_components/AdminPageHeader'
 import AdminSearchInput from '../_components/AdminSearchInput'
 import { AdminTable, type Column } from '../_components/AdminTable'
 import AdminToolbar from '../_components/AdminToolbar'
-import CityFormModal from '../_components/CityFormModal'
 import ConfirmDialog from '../_components/ConfirmDialog'
+import NameFormModal from '../_components/NameFormModal'
 import RowActions from '../_components/RowActions'
 
 export default function AdminCitiesPage() {
@@ -33,6 +32,9 @@ export default function AdminCitiesPage() {
 		setPage,
 		setLimit,
 		resetFilters,
+		sort,
+		setSort,
+		getStats,
 		createCity,
 		updateCity,
 		deleteCity,
@@ -48,33 +50,62 @@ export default function AdminCitiesPage() {
 	const columns: Column<AdminCity>[] = [
 		{
 			header: 'City',
+			sortKey: 'city',
 			accessor: city => (
-				<div>
-					<p className='font-semibold text-text-main'>{city.name}</p>
-					<p className='text-xs text-text-subtle'>{city._id}</p>
-				</div>
+				<span className='font-semibold text-text-main'>{city.name}</span>
+			),
+		},
+		{
+			header: 'Vehicles',
+			sortKey: 'vehicles',
+			accessor: city => (
+				<span className='text-text-main'>{getStats(city._id).vehicles}</span>
+			),
+		},
+		{
+			header: 'One-way routes',
+			sortKey: 'routes',
+			accessor: city => (
+				<span className='text-text-main'>{getStats(city._id).routes}</span>
+			),
+		},
+		{
+			header: 'Created',
+			sortKey: 'created',
+			accessor: city => (
+				<span className='whitespace-nowrap text-text-muted'>
+					{formatDate(city.createdAt)}
+				</span>
 			),
 		},
 		{
 			header: 'Actions',
 			className: 'text-right',
-			accessor: city => (
-				<RowActions
-					actions={[
-						{
-							label: 'Edit city',
-							icon: Pencil,
-							onClick: () => setFormTarget(city),
-						},
-						{
-							label: 'Delete city',
-							icon: Trash2,
-							variant: 'danger',
-							onClick: () => setDeleteTarget(city),
-						},
-					]}
-				/>
-			),
+			accessor: city => {
+				const { vehicles, routes } = getStats(city._id)
+				const isUsed = vehicles > 0 || routes > 0
+
+				return (
+					<RowActions
+						actions={[
+							{
+								label: 'Edit city',
+								icon: Pencil,
+								onClick: () => setFormTarget(city),
+							},
+							{
+								label: isUsed
+									? 'Remove its vehicles and routes first'
+									: 'Delete city',
+								icon: Trash2,
+								variant: 'danger',
+								disabled: isUsed,
+								onClick: () => setDeleteTarget(city),
+							},
+						]}
+					/>
+				)
+			},
 		},
 	]
 
@@ -82,7 +113,7 @@ export default function AdminCitiesPage() {
 		<div className='space-y-6 p-6'>
 			<AdminPageHeader
 				title='Cities'
-				description='Manage service locations and rental hubs.'
+				description='Pickup and return locations for vehicles and bookings.'
 				total={total}
 				actions={
 					<AdminButton
@@ -95,16 +126,18 @@ export default function AdminCitiesPage() {
 			/>
 
 			<AdminToolbar onReset={resetFilters} canReset={hasActiveFilters}>
-				<div className='w-full lg:max-w-sm'>
+				<div className='w-full lg:max-w-md'>
 					<AdminSearchInput
 						value={search}
 						onChange={setSearch}
-						placeholder='Search by city name or ID'
+						placeholder='Search by name or ID'
 					/>
 				</div>
 			</AdminToolbar>
 
 			<AdminTable
+				sort={sort}
+				onSort={setSort}
 				columns={columns}
 				data={cities}
 				keyExtractor={city => city._id}
@@ -120,15 +153,19 @@ export default function AdminCitiesPage() {
 				limitOptions={ADMIN_LIMIT_OPTIONS}
 			/>
 
-			<CityFormModal
+			<NameFormModal
 				isOpen={formTarget !== null}
 				onClose={() => setFormTarget(null)}
-				city={editingCity}
+				title={editingCity ? 'Edit city' : 'Add city'}
+				submitText={editingCity ? 'Save changes' : 'Create city'}
+				icon={<MapPin size={20} />}
+				placeholder='Berlin'
+				initialName={editingCity?.name}
 				isLoading={isSaving}
-				onSubmit={values =>
+				onSubmit={name =>
 					editingCity
-						? updateCity(editingCity._id, values, () => setFormTarget(null))
-						: createCity(values, () => setFormTarget(null))
+						? updateCity(editingCity._id, name, () => setFormTarget(null))
+						: createCity(name, () => setFormTarget(null))
 				}
 			/>
 
@@ -138,7 +175,7 @@ export default function AdminCitiesPage() {
 				title='Delete city'
 				description={
 					deleteTarget
-						? `${deleteTarget.name} will be permanently removed.`
+						? `${deleteTarget.name} will be permanently deleted. Cities used by vehicles, bookings or one-way fees cannot be deleted.`
 						: ''
 				}
 				confirmText='Delete city'

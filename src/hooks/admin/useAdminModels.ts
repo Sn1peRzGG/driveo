@@ -76,6 +76,12 @@ export function useAdminModels() {
 
 	const table = useAdminTable<AdminModel>({
 		items: models,
+		sorters: {
+			model: model => model.name,
+			brand: model => brandNames.get(getModelBrandId(model)),
+			vehicles: model => vehicleCounts.get(model._id) ?? 0,
+			created: model => new Date(model.createdAt),
+		},
 		getSearchText: model =>
 			`${model._id} ${model.name} ${brandNames.get(getModelBrandId(model)) ?? ''}`,
 		filters: {
@@ -135,6 +141,8 @@ export function useAdminModels() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
+		sort: table.sort,
+		setSort: table.setSort,
 		brandOptions,
 		getBrandName,
 		getVehicleCount: (modelId: string) => vehicleCounts.get(modelId) ?? 0,

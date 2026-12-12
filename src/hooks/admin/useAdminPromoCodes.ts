@@ -4,23 +4,42 @@ import { useAdminTable } from '@/src/hooks/admin/useAdminTable'
 import api from '@/src/lib/api'
 import { getApiError } from '@/src/lib/errorHandler'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import toast from 'react-hot-toast'
+import { LookupItem } from './useAdminVehicles'
 
 export type PromoCodeType = 'GLOBAL' | 'PER_VEHICLE'
+export type PromoStatus = 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'USED_UP'
 
-interface VehicleReference {
+interface NamedEntity {
+	_id?: string
+	name?: string
+}
+
+interface PromoVehicle {
 	_id: string
 	year?: number
-	brand?: { _id: string; name: string } | string
-	model?: { _id: string; name: string } | string
+	brand?: NamedEntity | string | null
+	model?: NamedEntity | string | null
+}
+
+interface VehicleOptionSource {
+	_id: string
+	year: number
+	brand?: NamedEntity | null
+	model?: NamedEntity | null
+}
+
+interface PromoCodeLookups {
+	brands: LookupItem[]
+	models: LookupItem[]
 }
 
 export interface AdminPromoCode {
 	_id: string
 	code: string
 	type: PromoCodeType
-	vehicle?: VehicleReference | string | null
+	vehicle?: PromoVehicle | null
 	discountPercentage: number
 	startDate: string
 	endDate: string
@@ -32,48 +51,56 @@ export interface AdminPromoCode {
 export interface PromoCodeFormValues {
 	code: string
 	type: PromoCodeType
-	vehicle: string
-	discountPercentage: string
+	vehicle?: string
+	discountPercentage: number
 	startDate: string
 	endDate: string
-	usageLimit: string
+	usageLimit: number
 }
 
-export interface LookupItem {
+interface VehicleOptionSource {
 	_id: string
-	name: string
-	brand?: string | { _id: string } | null
-}
-
-export interface PromoCodeLookups {
-	brands: LookupItem[]
-	models: LookupItem[]
+	year: number
+	brand?: NamedEntity | null
+	model?: NamedEntity | null
 }
 
 export const PROMO_TYPE_OPTIONS = [
-	{ label: 'Global', value: 'GLOBAL' },
-	{ label: 'Per Vehicle', value: 'PER_VEHICLE' },
+	{ label: 'All vehicles', value: 'GLOBAL' },
+	{ label: 'Single vehicle', value: 'PER_VEHICLE' },
 ]
 
+export const PROMO_STATUS_OPTIONS = [
+	{ label: 'Active', value: 'ACTIVE' },
+	{ label: 'Scheduled', value: 'SCHEDULED' },
+	{ label: 'Expired', value: 'EXPIRED' },
+	{ label: 'Used up', value: 'USED_UP' },
+]
+
+export const getPromoStatus = (code: AdminPromoCode): PromoStatus => {
+	const now = Date.now()
+	if (code.usageLimit > 0 && code.usageCount >= code.usageLimit)
+		return 'USED_UP'
+	if (now < new Date(code.startDate).getTime()) return 'SCHEDULED'
+	if (now > new Date(code.endDate).getTime()) return 'EXPIRED'
+	return 'ACTIVE'
+}
+
+const nameOf = (value?: { name?: string } | string | null) =>
+	value && typeof value === 'object' ? (value.name ?? '') : ''
+
+export const getPromoVehicleLabel = (code: AdminPromoCode) => {
+	if (code.type !== 'PER_VEHICLE') return 'All vehicles'
+	const vehicle = code.vehicle
+	if (!vehicle || typeof vehicle !== 'object') return 'Vehicle removed'
+	return (
+		[nameOf(vehicle.brand), nameOf(vehicle.model), vehicle.year]
+			.filter(Boolean)
+			.join(' ') || 'Vehicle'
+	)
+}
+
 const QUERY_KEY = ['admin', 'promo-codes']
-const LOOKUP_STALE_TIME = 1000 * 60 * 10
-
-const useLookup = (key: string, path: string) =>
-	useQuery<LookupItem[]>({
-		queryKey: ['admin', 'lookups', key],
-		queryFn: async () => (await api.get(path)).data.data,
-		staleTime: LOOKUP_STALE_TIME,
-	})
-
-const buildPayload = (values: PromoCodeFormValues) => ({
-	code: values.code.trim().toUpperCase(),
-	type: values.type,
-	vehicle: values.type === 'PER_VEHICLE' ? values.vehicle : undefined,
-	discountPercentage: Number(values.discountPercentage),
-	startDate: values.startDate,
-	endDate: values.endDate,
-	usageLimit: Number(values.usageLimit) || 0,
-})
 
 export function useAdminPromoCodes() {
 	const queryClient = useQueryClient()
@@ -87,45 +114,65 @@ export function useAdminPromoCodes() {
 		queryFn: async () => (await api.get('/promo-codes')).data.data,
 	})
 
-	const { data: brands = [] } = useLookup('brands', '/brands')
-	const { data: models = [] } = useLookup('models', '/models')
+	const { data: vehicles = [] } = useQuery<VehicleOptionSource[]>({
+		queryKey: ['admin', 'vehicles'],
+		queryFn: async () => (await api.get('/vehicles')).data.data,
+	})
 
 	useEffect(() => {
 		if (error) toast.error(getApiError(error))
 	}, [error])
 
+	const vehicleOptions = useMemo(
+		() =>
+			vehicles
+				.map(vehicle => ({
+					label:
+						[vehicle.brand?.name, vehicle.model?.name, vehicle.year]
+							.filter(Boolean)
+							.join(' ') || vehicle._id,
+					value: vehicle._id,
+				}))
+				.sort((a, b) => a.label.localeCompare(b.label)),
+		[vehicles],
+	)
+
 	const table = useAdminTable<AdminPromoCode>({
 		items: promoCodes,
-		getSearchText: promo => {
-			const vehicleRef = promo.vehicle
-			const vehicleName =
-				vehicleRef && typeof vehicleRef === 'object'
-					? `${typeof vehicleRef.brand === 'object' ? (vehicleRef.brand?.name ?? '') : ''} ${typeof vehicleRef.model === 'object' ? (vehicleRef.model?.name ?? '') : ''}`
-					: ''
-			return [promo._id, promo.code, promo.type, vehicleName]
-				.filter(Boolean)
-				.join(' ')
+		sorters: {
+			code: code => code.code,
+			discount: code => code.discountPercentage,
+			appliesTo: code => getPromoVehicleLabel(code),
+			valid: code => new Date(code.startDate),
+			used: code => code.usageCount,
+			status: code =>
+				PROMO_STATUS_OPTIONS.findIndex(
+					option => option.value === getPromoStatus(code),
+				),
 		},
+		getSearchText: code => `${code.code} ${getPromoVehicleLabel(code)}`,
 		filters: {
-			type: (promo, value) => promo.type === value,
-			status: (promo, value) => {
-				const now = Date.now()
-				const start = new Date(promo.startDate).getTime()
-				const end = new Date(promo.endDate).getTime()
-				const isExhausted =
-					promo.usageLimit > 0 && promo.usageCount >= promo.usageLimit
-				const isActive = now >= start && now <= end && !isExhausted
-				return value === 'active' ? isActive : !isActive
-			},
+			status: (code, value) => getPromoStatus(code) === value,
+			type: (code, value) => code.type === value,
 		},
 	})
 
+	const statusCounts = useMemo(
+		() =>
+			promoCodes.reduce<Record<string, number>>((acc, code) => {
+				const status = getPromoStatus(code)
+				acc[status] = (acc[status] || 0) + 1
+				return acc
+			}, {}),
+		[promoCodes],
+	)
+
 	const invalidate = () =>
-		queryClient.invalidateQueries({ queryKey: QUERY_KEY })
+		queryClient.invalidateQueries({ queryKey: ['admin'] })
 
 	const createMutation = useMutation({
 		mutationFn: async (values: PromoCodeFormValues) =>
-			(await api.post('/promo-codes', buildPayload(values))).data.data,
+			(await api.post('/promo-codes', values)).data.data,
 		onSuccess: () => {
 			toast.success('Promo code created')
 			invalidate()
@@ -140,8 +187,7 @@ export function useAdminPromoCodes() {
 		}: {
 			id: string
 			values: PromoCodeFormValues
-		}) =>
-			(await api.patch(`/promo-codes/${id}`, buildPayload(values))).data.data,
+		}) => (await api.patch(`/promo-codes/${id}`, values)).data.data,
 		onSuccess: () => {
 			toast.success('Promo code updated')
 			invalidate()
@@ -159,11 +205,8 @@ export function useAdminPromoCodes() {
 		onError: err => toast.error(getApiError(err)),
 	})
 
-	const lookups: PromoCodeLookups = { brands, models }
-
 	return {
 		promoCodes: table.rows,
-		allPromoCodes: promoCodes,
 		total: table.total,
 		page: table.page,
 		pages: table.pages,
@@ -176,7 +219,10 @@ export function useAdminPromoCodes() {
 		setPage: table.setPage,
 		setLimit: table.setLimit,
 		resetFilters: table.resetFilters,
-		lookups,
+		sort: table.sort,
+		setSort: table.setSort,
+		statusCounts,
+		vehicleOptions,
 		isLoading,
 		isSaving: createMutation.isPending || updateMutation.isPending,
 		isDeleting: deleteMutation.isPending,
