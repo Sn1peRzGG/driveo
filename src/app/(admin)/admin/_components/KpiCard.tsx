@@ -78,7 +78,7 @@ export default function KpiCard({
 	const styles = TONES[tone]
 
 	return (
-		<div className='group relative overflow-hidden rounded-2xl border border-border-main bg-card-bg p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong/40 hover:shadow-md'>
+		<div className='group/kpi relative overflow-hidden rounded-2xl border border-border-main bg-card-bg p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong/40 hover:shadow-md'>
 			<div className='flex items-start justify-between gap-3'>
 				<div className='min-w-0'>
 					<p className='truncate text-xs font-semibold uppercase tracking-wider text-text-muted'>
@@ -89,14 +89,14 @@ export default function KpiCard({
 					</p>
 				</div>
 				<div
-					className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105 ${styles.icon}`}
+					className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover/kpi:scale-105 ${styles.icon}`}
 				>
 					<Icon className='h-5 w-5' />
 				</div>
 			</div>
 
 			{spark && (
-				<div className='-mx-1 mt-3'>
+				<div className='-mx-1 mt-3 origin-center transition-transform duration-200 group-hover/kpi:scale-[1.03]'>
 					<Sparkline values={spark} className={styles.spark} />
 				</div>
 			)}

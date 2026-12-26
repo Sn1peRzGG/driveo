@@ -96,18 +96,21 @@ export default function RevenueChart({
 				{hovered && hoveredPoint && (
 					<>
 						<div
-							className='pointer-events-none absolute inset-y-0 border-l border-primary/30'
+							className='pointer-events-none absolute inset-y-0 border-l border-dashed border-primary/40 transition-[left] duration-75'
 							style={{ left: `${hovered.x}%` }}
 						/>
 						<div
-							className='pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card-bg bg-primary shadow'
+							className='pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-75'
 							style={{
 								left: `${hovered.x}%`,
 								top: `${(hovered.y / HEIGHT) * 100}%`,
 							}}
-						/>
+						>
+							<span className='absolute -inset-2 rounded-full bg-primary/20 transition-transform duration-150 scale-125' />
+							<span className='relative block h-3.5 w-3.5 scale-125 rounded-full border-2 border-card-bg bg-primary shadow transition-transform duration-150' />
+						</div>
 						<div
-							className='pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-lg border border-border-main bg-card-bg px-3 py-2 shadow-lg'
+							className='pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-lg border border-border-main bg-card-bg px-3 py-2 shadow-lg transition-[left,transform] duration-100'
 							style={{
 								left: `${hovered.x}%`,
 								transform: `translateX(${tooltipShift})`,
